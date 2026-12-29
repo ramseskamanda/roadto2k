@@ -18,7 +18,7 @@ const WORD: Record<string, string> = {
 // Tried only after the literal words fail, because "Spanish" is also part of some variation names.
 const NICKNAME: Record<string, string> = { spanish: 'ruy lopez', ruy: 'ruy lopez', lopez: 'ruy lopez', russian: 'petrovs' };
 
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’‘`]/g, '').replace(/counter[ -](gambit|attack)/g, 'counter$1');
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’‘`]/g, '').replace(/counter[ -](gambit|attack)/g, 'counter$1');
 
 export function tokens(s: string): string[] {
   const words = plain(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);

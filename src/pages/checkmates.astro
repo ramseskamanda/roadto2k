@@ -6,78 +6,141 @@ import Segment from '../components/Segment.astro';
   <main class="trainer">
     <div class="board-wrap"><div class="board"></div></div>
     <section class="side">
-      <Segment name="mates.mode" legend="Difficulty" value="easy" options={[['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]} />
+      <Segment name="mates.mode" legend="Mode" value="learn" options={[['learn', 'Learn'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]} />
       <div class="tally" id="tally"></div>
       <div class="stack">
-        <h1 id="question">Name this checkmate</h1>
+        <h1 id="question">Checkmates</h1>
         <p class="muted" id="sub"></p>
       </div>
-      <div id="answer"></div>
+      <div id="answer" class="stack"></div>
       <div id="reveal" class="card" hidden aria-live="polite"></div>
     </section>
   </main>
 </Base>
 <script>
   import { Chess } from 'chess.js';
-  import { Board, turn } from '../lib/board.ts';
-  import { gradeMate } from '../lib/match.ts';
-  import { pick, record, sample, shuffle } from '../lib/store.ts';
-  import { $, Tally, askChoices, askTyped, h, segment } from '../lib/ui.ts';
-  import data from '../data/mates.json';
+  import { Board, arrow, mark, turn } from '../lib/board.ts';
+  import { askMate, reset, type Level, type Stage } from '../lib/exercises.ts';
+  import { plain, similar } from '../lib/match.ts';
+  import { examples, patterns, trap, uci, type Pattern, type Position } from '../lib/mates.ts';
+  import { pick, read, sample } from '../lib/store.ts';
+  import { $, Tally, h, nextButton, segment } from '../lib/ui.ts';
 
-  type Pattern = { id: string; name: string; aka: string[]; how: string; like?: string[] };
-  type Position = { p: string; fen: string; line: string; id?: string };
-  const patterns = data.patterns as Pattern[];
-  const positions = data.positions as Position[];
   const board = new Board($('.board-wrap'));
+  const stage: Stage = { board, question: $('#question'), sub: $('#sub'), answer: $('#answer') };
   const tally = new Tally($('#tally'));
-  const mode = segment('mates.mode', () => next());
-  const move = (u: string) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  const mode = segment('mates.mode', () => start());
 
-  function next() {
-    board.stop();
-    const hard = mode() === 'hard';
-    const usable = positions.filter((x) => !hard || x.line.includes(' '));
-    const pattern = pick(patterns.filter((p) => usable.some((x) => x.p === p.id)), (p) => `mate:${p.id}`);
-    const pos = sample(usable.filter((x) => x.p === pattern.id));
-    const line = pos.line.split(' ');
-    const chess = new Chess(pos.fen);
-    const mater = turn(chess);
-    const side = mater === 'white' ? 'White' : 'Black';
-    const like = [pattern, ...patterns.filter((p) => pattern.like?.includes(p.id))];
-
-    if (!hard) for (const u of line) chess.move(move(u));
-    board.show(chess, { orientation: mater });
-    $('#question').textContent = hard ? 'Name the mate that is coming' : 'Name this checkmate';
-    $('#sub').textContent = hard ? `${side} to play. Mate in ${(line.length + 1) / 2}.` : `${side} has just given mate.`;
+  function start() {
+    const m = mode();
+    $('#tally').hidden = m === 'learn';
     $('#reveal').hidden = true;
+    m === 'learn' ? browse() : quiz(m as Level);
+  }
 
-    const done = (ok: boolean) => {
-      record(`mate:${pattern.id}`, ok);
+  // ---------- Learn ----------
+  const mated = (pos: Position) => { const c = new Chess(pos.fen); for (const u of pos.line.split(' ')) c.move(uci(u)); return c; };
+  const preview = (p: Pattern) => { const pos = examples(p)[0]; board.show(mated(pos), { orientation: turn(new Chess(pos.fen)) }); };
+
+  function browse() {
+    reset(stage);
+    preview(patterns.find((p) => p.id === 'smothered')!);
+    stage.question.textContent = 'Learn a checkmate';
+    stage.sub.textContent = 'See how each pattern traps the king, then step through real examples.';
+    const { items } = read();
+    const list = h('ul', { class: 'pick' }, ...patterns.map((p) => {
+      const seen = items[`mate:${p.id}`];
+      const state = !seen ? '' : seen.streak >= 2 ? 'Known' : seen.streak === 0 ? 'Missed last time' : 'Right last time';
+      return h('li', {}, h('button', { onclick: () => study(p), onmouseenter: () => preview(p), onfocus: () => preview(p) }, p.name, h('small', {}, state)));
+    }));
+    stage.answer.replaceChildren(list);
+  }
+
+  const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+  const and = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+
+  function study(p: Pattern, pos: Position = examples(p)[0]) {
+    reset(stage);
+    $('#tally').hidden = true;
+    const line = pos.line.split(' ').map(uci);
+    const mater = turn(new Chess(pos.fen));
+    const end = mated(pos);
+    const sans = end.history();
+    const t = trap(end);
+    const shapes = [...t.guards.filter((g) => g.checks).map((g) => arrow(g.square, t.king)), ...t.guards.flatMap((g) => g.covers.map((s) => mark(s)))];
+
+    let at = -1;
+    const moves = h('ol', { class: 'moves', 'aria-label': 'Moves' });
+    sans.forEach((san, i) => moves.append(h('li', {}, i % 2 === 0 ? h('i', {}, `${i / 2 + 1}${mater === 'white' ? '.' : '…'}`) : '', h('button', { onclick: () => go(i + 1) }, san))));
+    const back = h('button', { class: 'btn', onclick: () => go(at - 1) }, 'Back');
+    const fwd = h('button', { class: 'btn', onclick: () => go(at + 1) }, 'Next move');
+    const go = (n: number) => {
+      board.stop();
+      at = Math.max(0, Math.min(line.length, n));
+      const c = new Chess(pos.fen);
+      for (const m of line.slice(0, at)) c.move(m);
+      board.show(c, { orientation: mater, shapes: at === line.length ? shapes : [] });
+      moves.querySelectorAll('button').forEach((b, i) => (i === at - 1 ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+      back.disabled = at === 0;
+      fwd.disabled = at === line.length;
+    };
+    const watch = async () => {
+      go(0);
+      for (let i = 1; i <= line.length; i++) {
+        const c = new Chess(pos.fen);
+        for (const m of line.slice(0, i - 1)) c.move(m);
+        if (!(await board.play(c, [line[i - 1]], 900))) return;
+        go(i);
+      }
+    };
+    document.onkeydown = (e) => { if (e.target instanceof HTMLInputElement) return; if (e.key === 'ArrowRight') go(at + 1); if (e.key === 'ArrowLeft') go(at - 1); };
+
+    stage.question.textContent = p.name;
+    // Some of the accepted answers are only spellings of the name. Show the ones that are really other names.
+    const also = p.aka.find((a) => !similar(plain(a), plain(p.name)));
+    stage.sub.textContent = also ? `Also called ${also.replace(/(^|\s)\S/g, (s) => s.toUpperCase())}` : '';
+    stage.answer.replaceChildren(h('p', { class: 'why' }, p.how), h('div', { class: 'row' }, h('button', { class: 'btn main', onclick: watch }, 'Watch it'), back, fwd), moves);
+
+    const [w, l] = mater === 'white' ? ['w', 'b'] : ['b', 'w'];
+    const does = (g: (typeof t.guards)[number]) => and([
+      g.checks ? 'gives check' : '',
+      g.covers.length ? `covers ${and(g.covers)}` : '',
+      ...g.protects.map((s) => `protects the ${PIECE[end.get(s as never)!.type]} on ${s}`),
+    ].filter(Boolean));
+    const all = examples(p), next = patterns[(patterns.indexOf(p) + 1) % patterns.length];
+    $('#reveal').replaceChildren(
+      h('h2', {}, "Why it's mate"),
+      h('dl', { class: 'plans' },
+        ...t.guards.map((g) => h('div', {}, h('dt', { class: w + g.piece.toUpperCase(), 'aria-hidden': 'true' }), h('dd', {}, `The ${PIECE[g.piece]} on ${g.square} ${does(g)}.`))),
+        t.blocked.length ? h('div', {}, h('dt', { class: `${l}K`, 'aria-hidden': 'true' }), h('dd', {}, `The king's own pieces block ${and(t.blocked)}.`)) : ''),
+      h('div', { class: 'row' },
+        all.length > 1 ? h('button', { class: 'btn', onclick: () => study(p, sample(all.filter((x) => x !== pos))) }, 'Another example') : '',
+        h('button', { class: 'btn', onclick: () => study(next) }, 'Next pattern')),
+      h('div', { class: 'row' },
+        h('button', { class: 'link', onclick: start }, mode() === 'learn' ? 'All checkmates' : 'Back to the quiz'),
+        pos.id ? h('a', { href: `https://lichess.org/training/${pos.id}`, target: '_blank', rel: 'noopener' }, 'From a real game') : ''));
+    $('#reveal').hidden = false;
+    go(line.length);
+  }
+
+  // ---------- Easy, Normal and Hard ----------
+  function quiz(level: Level) {
+    $('#reveal').hidden = true;
+    const hard = level === 'hard';
+    const pattern = pick(patterns.filter((p) => examples(p, hard).length), (p) => `mate:${p.id}`);
+    const pos = sample(examples(pattern, hard));
+    askMate(stage, pattern, pos, level, (ok, end) => {
       tally.add(ok);
-      board.flash(ok ? 'right' : 'wrong');
-      const replay = async () => { const c = new Chess(pos.fen); board.show(c, { orientation: mater, lastMove: null }); await board.play(c, line.map(move), 900); };
-      const nextBtn = h('button', { class: 'btn main', onclick: next }, 'Next');
+      const next = nextButton(ok, start, end?.after);
       $('#reveal').replaceChildren(
         h('p', { class: ok ? 'verdict' : 'verdict bad' }, ok ? 'Right' : 'Not this time'),
         h('h2', {}, pattern.name),
-        h('p', {}, pattern.how),
-        h('div', { class: 'row' }, nextBtn,
-          line.length > 1 ? h('button', { class: 'btn', onclick: replay }, hard ? 'Replay the mate' : 'Show how it got here') : '',
-          pos.id ? h('a', { href: `https://lichess.org/training/${pos.id}`, target: '_blank', rel: 'noopener' }, 'From a real game') : ''),
-      );
+        h('div', { class: 'row' }, next, h('button', { class: 'btn', onclick: () => study(pattern, pos) }, 'Learn this one')));
       $('#reveal').hidden = false;
-      nextBtn.focus({ preventScroll: true });
-      if (hard) replay();
-    };
-
-    if (mode() === 'easy') {
-      const wrong = shuffle(patterns.filter((p) => !like.includes(p))).slice(0, 3);
-      askChoices($('#answer'), shuffle([pattern, ...wrong]).map((p) => p.name), pattern.name, done);
-    } else {
-      const names = like.flatMap((p) => [p.name, ...p.aka]);
-      askTyped($('#answer'), 'Type its name', (t) => gradeMate(t, names), () => 'Not that one. Keep trying.', done);
-    }
+      next.focus({ preventScroll: true });
+    });
   }
-  next();
+
+  const wanted = patterns.find((p) => p.id === new URLSearchParams(location.search).get('learn'));
+  wanted ? study(wanted) : start();
 </script>

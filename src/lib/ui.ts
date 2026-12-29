@@ -69,6 +69,27 @@ export function askTyped(box: HTMLElement, label: string, grade: (text: string) 
   if (matchMedia('(hover: hover)').matches) input.focus();
 }
 
+export const autoNext = () => setting('quiz.next', 'on') === 'on';
+let turn = 0, timer = 0;
+/** Call before leaving a result in any other way than its Next button. */
+export function cancelNext() { turn++; clearTimeout(timer); }
+
+/** With auto-next on, presses itself: soon after a right answer, later after a wrong one so you can read it. */
+export function nextButton(ok: boolean, go: () => void, after: Promise<boolean> = Promise.resolve(true)) {
+  cancelNext();
+  const mine = turn;
+  const b = h('button', { class: 'btn main', onclick: () => { cancelNext(); go(); } }, 'Next');
+  if (autoNext()) after.then((finished) => {
+    if (!finished || mine !== turn) return;
+    const wait = ok ? 1200 : 3000;
+    b.style.setProperty('--wait', `${wait}ms`);
+    b.classList.add('timed');
+    // The setting may have been switched off during the wait.
+    timer = window.setTimeout(() => (autoNext() ? b.click() : b.classList.remove('timed')), wait);
+  });
+  return b;
+}
+
 export class Tally {
   private right = 0; private total = 0; private streak = 0;
   constructor(private el: HTMLElement) { this.draw(); }

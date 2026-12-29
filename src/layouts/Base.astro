@@ -4,7 +4,7 @@ import Settings from '../components/Settings.astro';
 const { title, description = 'Checkmate patterns, openings, board vision and play-it-out training.' } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const here = Astro.url.pathname.replace(/\/$/, '');
-const links = [['checkmates', 'Checkmates'], ['openings', 'Openings'], ['vision', 'Vision'], ['play', 'Play']];
+const links = [['daily', 'Daily'], ['checkmates', 'Checkmates'], ['openings', 'Openings'], ['vision', 'Vision'], ['play', 'Play']];
 ---
 <!doctype html>
 <html lang="en">

@@ -27,12 +27,10 @@ import Segment from '../components/Segment.astro';
 <script>
   import { Chess, type Move } from 'chess.js';
   import { Board, arrow, turn, type Color, type UserMove } from '../lib/board.ts';
-  import { best, sample } from '../lib/store.ts';
+  import { best } from '../lib/store.ts';
   import { $, h, segment } from '../lib/ui.ts';
-  import data from '../data/mates.json';
+  import { dealMove } from '../lib/vision.ts';
 
-  // Starting points are middlegames from real games. From there any legal move may be asked for.
-  const fens = data.positions.filter((p) => 'id' in p).map((p) => p.fen);
   let chess = new Chess(), target: Move | null = null, running = false, busy = false;
   let hits = 0, misses = 0, shownAt = 0, ends = 0, tick = 0;
   const times: number[] = [];
@@ -42,11 +40,9 @@ import Segment from '../components/Segment.astro';
   const side = segment('vision.side', () => { if (running) deal(); });
 
   function deal() {
-    chess = new Chess(sample(fens));
-    const all = chess.moves({ verbose: true });
-    const kinds = [...new Set(all.map((m) => m.piece))];
-    const piece = sample(kinds);
-    target = sample(all.filter((m) => m.piece === piece));
+    const { fen, move } = dealMove();
+    chess = new Chess(fen);
+    target = move;
     const view = side() === 'mover' ? turn(chess) : (side() as Color);
     board.show(chess, { orientation: view, interactive: true, lastMove: null });
     $('#target').textContent = target.san;

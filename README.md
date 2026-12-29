@@ -4,12 +4,13 @@ A personal chess trainer for reaching 2000 on Chess.com in 2027. It is a static 
 
 | Trainer | What it does |
 | --- | --- |
-| Checkmates | 30 named mates. Easy: four choices. Normal: type the name. Hard: name it from two or more moves away. |
+| Daily challenge | Ten exercises a day: four moves to find, three mates and three openings. A calendar and streak show the days you've done. |
+| Checkmates | 30 named mates. Learn: see how each one traps the king. Easy: four choices. Normal: type the name. Hard: name it from two or more moves away. |
 | Openings | 3,177 names. Learn: step through with a reason for every move. Easy, Normal, and Hard, where you play the line. |
 | Vision | See a move in notation, play it, repeat against the clock. |
 | Play it out | Take over a position from your last 30 days on Chess.com, or from a master game, and finish it against Stockfish. |
 
-Settings, in the header of every page, changes the pieces, board colours, legal-move dots, last-move highlight, coordinates, animation and which way round the board is.
+Settings, in the header of every page, changes the pieces, board colours, legal-move dots, last-move highlight, coordinates, animation, which way round the board is, and whether quizzes move on by themselves.
 
 ## Run it
 
@@ -20,7 +21,7 @@ bun install
 bun run dev
 ```
 
-`bun test` checks the answer matching and has Stockfish confirm the hand-made mates. `bun run data` rebuilds `src/data` after you edit anything in `src/content` or `data-src`.
+`bun test` checks the answer matching, the daily challenge and the mate explanations, and has Stockfish confirm the hand-made mates. `bun run data` rebuilds `src/data` after you edit anything in `src/content` or `data-src`.
 
 ## Where to change things
 

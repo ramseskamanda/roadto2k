@@ -4,13 +4,15 @@ interface Data {
   items: Record<string, Rec>;
   best: Record<string, number>;
   settings: Record<string, string>;
+  /** Per day, right or wrong for each exercise answered so far. */
+  daily: Record<string, boolean[]>;
   user?: string;
   start?: number;
 }
 const KEY = 'roadto2k';
 
 function load(): Data {
-  const empty: Data = { items: {}, best: {}, settings: {} };
+  const empty: Data = { items: {}, best: {}, settings: {}, daily: {} };
   try { return { ...empty, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return empty; }
 }
 export const read = load;
@@ -57,9 +59,9 @@ export function best(k: string, score: number) {
   if (score > old) update((d) => { d.best[k] = score; });
   return { best: Math.max(old, score), isNew: score > old };
 }
-export const sample = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
-export function shuffle<T>(a: T[]): T[] {
+export const sample = <T,>(a: T[], rnd = Math.random): T => a[Math.floor(rnd() * a.length)];
+export function shuffle<T>(a: T[], rnd = Math.random): T[] {
   const b = [...a];
-  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
   return b;
 }

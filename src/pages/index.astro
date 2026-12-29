@@ -23,15 +23,20 @@ const doors = [
         <button class="btn main">Connect</button>
       </form>
     </section>
+    <a class="today" href={`${base}daily/`}>
+      <div><h2>Daily challenge</h2><p id="today">Ten quick exercises, new every day.</p></div>
+      <ol class="week" id="week"></ol>
+    </a>
     <ul class="doors">
       {doors.map((d) => <li><a href={`${base}${d.slug}/`}><MiniBoard fen={d.fen} label={d.label} /><div><h2>{d.title}</h2><p>{d.text}</p><p class="stat" data-stat={d.slug}></p></div></a></li>)}
     </ul>
   </main>
 </Base>
 <script>
+  import { LENGTH, addDays, dayDate, dayKey, isDone, score, streak } from '../lib/days.ts';
   import { profile } from '../lib/sources.ts';
   import { known, read, update } from '../lib/store.ts';
-  import { $ } from '../lib/ui.ts';
+  import { $, h } from '../lib/ui.ts';
 
   const GOAL = 2000;
   const form = $<HTMLFormElement>('#connect');
@@ -65,6 +70,20 @@ const doors = [
 
   const d = read();
   if (d.user) { form.hidden = true; $('#line').textContent = ''; show(d.user).catch((err) => { $('#line').textContent = err.message; }); }
+
+  // The last seven days, today on the right.
+  const today = dayKey(), done = isDone(d.daily, today), run = streak(d.daily, today), begun = d.daily[today]?.length ?? 0;
+  const runs = run ? `${run} ${run === 1 ? 'day' : 'days'} in a row` : '';
+  $('#today').textContent = done ? `Done today, ${score(d.daily, today)} of ${LENGTH}. ${runs}.`
+    : begun ? `${begun} of ${LENGTH} done today. Carry on?`
+    : run ? `${runs}. Do today's to keep it going.` : 'Ten quick exercises, new every day.';
+  $('#week').replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+    const key = addDays(today, i - 6), did = isDone(d.daily, key), date = dayDate(key);
+    return h('li', { class: [did ? 'did' : '', key === today ? 'today' : ''].join(' ').trim() },
+      h('span', { 'aria-hidden': 'true' }, date.toLocaleDateString('en-GB', { weekday: 'narrow' })),
+      h('span', { class: 'sr' }, `${date.toLocaleDateString('en-GB', { weekday: 'long' })}: ${did ? 'done' : 'not done'}`));
+  }));
+
   const stat = (k: string, t: string) => { $(`[data-stat="${k}"]`).textContent = t; };
   const mates = known('mate:'), ops = known('op:');
   if (mates) stat('checkmates', `${mates} of 30 known`);

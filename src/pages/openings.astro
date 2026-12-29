@@ -21,37 +21,21 @@ import Segment from '../components/Segment.astro';
 </Base>
 <script>
   import { Chess } from 'chess.js';
-  import { Board, arrow, turn, type UserMove } from '../lib/board.ts';
-  import { epd, notation, steps } from '../lib/explain.ts';
-  import { gradeOpening } from '../lib/match.ts';
-  import { pick, record, sample, shuffle } from '../lib/store.ts';
-  import { $, Tally, askChoices, askTyped, h, segment } from '../lib/ui.ts';
+  import { Board, type Color } from '../lib/board.ts';
+  import { reset, type Done, type Stage } from '../lib/exercises.ts';
+  import { notation, steps } from '../lib/explain.ts';
+  import { nameOpening, playOpening } from '../lib/opening-exercises.ts';
+  import { byName, essentials, ideaFor, names, notes, scopes } from '../lib/openings.ts';
+  import { pick, sample } from '../lib/store.ts';
+  import { $, Tally, h, nextButton, segment } from '../lib/ui.ts';
 
-  type Idea = { tags: string[]; idea: string; white: string; black: string };
-  type Line = [name: string, eco: string, sans: string];
-  const { lines, ideas, essentials, notes } = (await import('../data/openings.json')).default as unknown as
-    { lines: Line[]; ideas: Record<string, Idea>; essentials: string[]; notes: Record<string, string> };
-
-  const byName = new Map<string, string[][]>();
-  for (const [name, , sans] of lines) byName.set(name, [...(byName.get(name) ?? []), sans.split(' ')]);
-  for (const v of byName.values()) v.sort((a, b) => a.length - b.length);
-  const names = [...byName.keys()];
-  const families = [...new Set(names.map((n) => n.split(':')[0]))];
-  const scopes: Record<string, string[]> = { essentials, main: names.filter((n) => !n.includes(',')), all: names };
-
-  let onMove: (m: UserMove) => void = () => {};
-  const board = new Board($('.board-wrap'), (m) => onMove(m));
+  const board = new Board($('.board-wrap'));
+  const stage: Stage = { board, question: $('#question'), sub: $('#sub'), answer: $('#answer') };
   const tally = new Tally($('#tally'));
   const mode = segment('openings.mode', () => start());
   const scope = segment('openings.scope', () => start());
   const side = segment('openings.side', () => start());
 
-  function ideaFor(name: string): [string, Idea] {
-    let n = name;
-    while (!ideas[n] && n.includes(',')) n = n.slice(0, n.lastIndexOf(','));
-    if (!ideas[n]) n = name.split(':')[0];
-    return [n, ideas[n]];
-  }
   function ideaCard(name: string) {
     const [about, i] = ideaFor(name);
     return [
@@ -64,19 +48,32 @@ import Segment from '../components/Segment.astro';
   }
 
   function start() {
-    board.stop();
-    onMove = () => {};
     const m = mode();
     $('#scope').hidden = m === 'learn';
     $('#side').hidden = m !== 'hard';
     $('#tally').hidden = m === 'learn';
     $('#reveal').hidden = true;
-    document.onkeydown = null;
-    m === 'learn' ? browse() : m === 'hard' ? playIt() : nameIt(m === 'easy');
+    if (m === 'learn') return browse();
+    const pool = scopes[scope()];
+    const name = pick(pool, (n) => `op:${n}`);
+    if (m === 'hard') playOpening(stage, name, side() as Color | 'both', result(name));
+    else nameOpening(stage, name, sample(byName.get(name)!), m as 'easy' | 'normal', pool, result(name));
   }
+
+  const result = (name: string): Done => (ok, end) => {
+    tally.add(ok);
+    const next = nextButton(ok, start, end?.after);
+    $('#reveal').replaceChildren(
+      h('p', { class: ok ? 'verdict' : 'verdict bad' }, end?.verdict ?? (ok ? 'Right' : 'Not this time')),
+      h('h2', {}, name),
+      h('div', { class: 'row' }, next, h('button', { class: 'btn', onclick: () => study(name) }, 'Learn this one')));
+    $('#reveal').hidden = false;
+    next.focus({ preventScroll: true });
+  };
 
   // ---------- Learn ----------
   function browse() {
+    reset(stage);
     board.show(new Chess(), { orientation: 'white', lastMove: null });
     $('#question').textContent = 'Learn an opening';
     $('#sub').textContent = `Step through the moves and see why each one is played. ${names.length.toLocaleString('en')} to choose from.`;
@@ -94,8 +91,7 @@ import Segment from '../components/Segment.astro';
   }
 
   function study(name: string) {
-    board.stop();
-    onMove = () => {};
+    reset(stage);
     $('#scope').hidden = $('#side').hidden = $('#tally').hidden = true;
     const sans = byName.get(name)![0];
     const st = steps(sans, notes);
@@ -123,106 +119,6 @@ import Segment from '../components/Segment.astro';
     go(0);
   }
 
-  // ---------- Easy and Normal ----------
-  function reveal(name: string, ok: boolean, verdict: string) {
-    const nextBtn = h('button', { class: 'btn main', onclick: start }, 'Next');
-    $('#reveal').replaceChildren(
-      h('p', { class: ok ? 'verdict' : 'verdict bad' }, verdict),
-      h('h2', {}, name), ...ideaCard(name),
-      h('div', { class: 'row' }, nextBtn, h('button', { class: 'btn', onclick: () => study(name) }, 'Why each move?')));
-    $('#reveal').hidden = false;
-    nextBtn.focus({ preventScroll: true });
-  }
-  const choose = () => pick(scopes[scope()], (n) => `op:${n}`);
-
-  function nameIt(easy: boolean) {
-    const name = choose();
-    const sans = sample(byName.get(name)!);
-    const chess = new Chess();
-    for (const s of sans) chess.move(s);
-    board.show(chess, { orientation: 'white' });
-    $('#question').textContent = 'Name this opening';
-    $('#sub').textContent = notation(sans);
-    const done = (ok: boolean) => { record(`op:${name}`, ok); tally.add(ok); board.flash(ok ? 'right' : 'wrong'); reveal(name, ok, ok ? 'Right' : 'Not this time'); };
-    if (easy) {
-      // Never offer a parent or child of the answer: both would be fair answers. Prefer some from the same family.
-      const fair = scopes[scope()].filter((n) => !n.startsWith(name) && !name.startsWith(n));
-      const fam = name.split(':')[0];
-      const near = shuffle(fair.filter((n) => n.split(':')[0] === fam)).slice(0, 2);
-      const first = sans[0];
-      const rest = shuffle(fair.filter((n) => !near.includes(n)));
-      const far = [...rest.filter((n) => byName.get(n)![0][0] === first), ...rest];
-      askChoices($('#answer'), shuffle([name, ...[...new Set([...near, ...far])].slice(0, 3)]), name, done);
-    } else {
-      askTyped($('#answer'), 'Type its name', (t) => gradeOpening(t, name, families),
-        (r) => (r.grade === 'close' ? `${r.got}, yes. Which line exactly?` : 'Not that one. Keep trying.'), done);
-    }
-  }
-
-  // ---------- Hard: play the opening ----------
-  function playIt() {
-    const name = choose();
-    const variants = byName.get(name)!;
-    const allowed = new Map<string, string[]>();
-    const finals = new Set<string>();
-    for (const v of variants) {
-      const c = new Chess();
-      for (const s of v) { const k = epd(c); const a = allowed.get(k) ?? []; if (!a.includes(s)) a.push(s); allowed.set(k, a); c.move(s); }
-      finals.add(epd(c));
-    }
-    const me = side();
-    const chess = new Chess();
-    let slips = 0, tries = 0, shown = false;
-    const why = h('p', { class: 'why', role: 'status' }, me === 'both' ? 'Play the moves for both sides.' : `Play ${me === 'white' ? 'White' : 'Black'}'s moves. The other side answers for you.`);
-    const line = h('p', { class: 'muted' });
-    $('#question').textContent = `Play the ${name}`;
-    $('#sub').textContent = `${variants[0].length} ${variants[0].length === 1 ? 'move' : 'moves'}, counting both sides`;
-    const orientation = me === 'black' ? 'black' : 'white';
-    const options = () => allowed.get(epd(chess)) ?? [];
-    const mine = () => me === 'both' || turn(chess) === me;
-    const draw = () => { board.show(chess, { orientation, interactive: mine() && !finals.has(epd(chess)) }); line.textContent = notation(chess.history()); };
-    const reason = (san: string) => steps([...chess.history(), san], notes).at(-1)!.why;
-
-    const finish = (ok: boolean) => {
-      onMove = () => {};
-      record(`op:${name}`, ok);
-      tally.add(ok);
-      board.flash(ok ? 'right' : 'wrong');
-      actions.hidden = true;
-      reveal(name, ok, ok ? 'Played perfectly' : slips ? `Done, with ${slips} ${slips === 1 ? 'slip' : 'slips'}` : 'Shown');
-    };
-    const advance = (san: string) => {
-      const text = reason(san);
-      const ply = chess.history().length;
-      chess.move(san);
-      tries = 0;
-      why.replaceChildren(h('b', {}, notation([san], ply)), text);
-      draw();
-      if (finals.has(epd(chess)) || !options().length) return finish(slips === 0);
-      if (!mine()) setTimeout(() => { if (why.isConnected && !shown) advance(options()[0]); }, 700);
-    };
-    onMove = (m) => {
-      const probe = new Chess(chess.fen());
-      const san = probe.move(m).san;
-      if (options().includes(san)) return advance(san);
-      slips++; tries++;
-      board.flash('wrong');
-      draw();
-      const good = new Chess(chess.fen()).move(options()[0]);
-      if (tries > 1) board.shapes([arrow(good.from, good.to)]);
-      why.replaceChildren(h('b', {}, `Not ${san}.`), tries > 1 ? `The move is ${good.san}. ${reason(good.san)}` : `Think about this: ${reason(good.san)}`);
-    };
-    const actions = h('div', { class: 'row' }, h('button', { class: 'link', onclick: async () => {
-      actions.hidden = true;
-      shown = true;
-      onMove = () => {};
-      const rest = variants.find((v) => chess.history().every((s, i) => v[i] === s)) ?? variants[0];
-      const c = chess.history().every((s, i) => rest[i] === s) ? chess : new Chess();
-      if (await board.play(c, rest.slice(c.history().length), 500)) { slips = 0; finish(false); }
-    } }, 'Show me'));
-    $('#answer').replaceChildren(why, line, actions);
-    draw();
-    if (!mine()) setTimeout(() => { if (why.isConnected && !shown) advance(options()[0]); }, 600);
-  }
-  start();
+  const wanted = new URLSearchParams(location.search).get('learn');
+  wanted && byName.has(wanted) ? study(wanted) : start();
 </script>

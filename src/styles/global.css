@@ -43,6 +43,9 @@ button, input, select { font: inherit; color: inherit; }
 .btn:hover { background: light-dark(#c7d0bb, #485140); }
 .btn.main { background: var(--mark); color: var(--on-mark); }
 .btn.main:hover { background: #e2df4b; }
+/* Auto-next: the button fills up, then presses itself */
+.btn.timed { background: linear-gradient(rgb(0 0 0 / 0.16) 0 0) 0 / 0 100% no-repeat var(--mark); animation: fill var(--wait) linear forwards; }
+@keyframes fill { to { background-size: 100% 100%; } }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .link { background: none; border: 0; padding: 0.4rem 0; color: var(--link); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .field { width: 100%; min-height: 2.75rem; padding: 0.6rem 0.8rem; border: 1.5px solid light-dark(#8a9780, #6b7661); border-radius: 4px; background: light-dark(#fff, #1e221b); }
@@ -130,6 +133,23 @@ button, input, select { font: inherit; color: inherit; }
 .vision { grid-template-columns: minmax(0, min(calc(100dvh - 10.75rem), 780px)) minmax(19rem, 26rem); }
 .vision .side { margin-top: 4.25rem; }
 
+/* Daily challenge */
+.pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; list-style: none; }
+.pips li { height: 0.6rem; border-radius: 2px; background: light-dark(#c9d1c0, #3d4536); }
+.pips .right { background: light-dark(#4d7a2d, #7fa85a); }
+.pips .wrong { background: #d3473a; }
+.pips .now { background: var(--mark); outline: 1px solid light-dark(#8a9780, transparent); }
+.again { padding-left: 1.2rem; }
+.month { display: flex; align-items: center; gap: 0.4rem; }
+.month h2 { margin-right: auto; }
+.month .btn { padding: 0.3rem 0.8rem; min-height: 2.4rem; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.days > span { aspect-ratio: 1.25; display: grid; place-items: center; border-radius: 3px; background: light-dark(#e4e8de, #1e221b); font-size: 0.95rem; }
+.days > .weekday { background: none; aspect-ratio: auto; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.days > .ahead { background: none; color: var(--muted); }
+.days > .did { background: var(--mark); color: var(--on-mark); font-weight: 700; }
+.days > .today { outline: 2px solid var(--ink); outline-offset: -2px; }
+
 /* Play */
 .player { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; font-weight: 600; min-height: 2.4rem; }
 .player span { color: var(--muted); font-weight: 450; }
@@ -152,6 +172,13 @@ button, input, select { font: inherit; color: inherit; }
 .track .pawn { position: absolute; inset: 0 auto 0 0; width: 12.5%; background-size: 88%; background-repeat: no-repeat; background-position: 25% 20%; transition: transform 0.9s cubic-bezier(0.3, 0.9, 0.3, 1); }
 .connect { display: flex; flex-wrap: wrap; gap: 0.6rem; max-width: 30rem; }
 .connect .field { flex: 1 1 12rem; width: auto; }
+a.today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 2rem; color: inherit; text-decoration: none; background: var(--panel); border-radius: 6px; padding: 1.1rem 1.25rem; }
+a.today:hover { background: light-dark(#fff, #30362b); }
+a.today:hover h2 { text-decoration: underline; text-underline-offset: 0.2em; }
+.week { display: flex; gap: 4px; list-style: none; padding: 0; }
+.week li { width: 2.2rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 3px; background: light-dark(#e4e8de, #1e221b); color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.week .did { background: var(--mark); color: var(--on-mark); }
+.week .today { outline: 2px solid var(--ink); outline-offset: -2px; }
 .doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: clamp(1rem, 2.5vw, 1.75rem); list-style: none; }
 .doors a { display: grid; grid-template-columns: clamp(7rem, 30%, 9.5rem) 1fr; gap: 1.1rem; align-items: center; color: inherit; text-decoration: none; background: var(--panel); border-radius: 6px; padding: 0.9rem; height: 100%; }
 .doors a:hover { background: light-dark(#fff, #30362b); }
@@ -169,6 +196,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 34rem) {
   .top nav { order: 1; }
   .top nav { width: calc(100% + 1.2rem); justify-content: space-between; }
-  .top nav a { padding-inline: 0.5rem; }
+  .top nav { gap: 0; }
+  .top nav a { padding-inline: 0.4rem; font-size: clamp(0.85rem, 4vw, 1rem); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0.01ms !important; } }

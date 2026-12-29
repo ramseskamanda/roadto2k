@@ -1,0 +1,132 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Daily challenge">
+  <main class="trainer">
+    <div class="board-wrap"><div class="board"></div></div>
+    <section class="side">
+      <ol class="pips" id="pips" aria-label="Today's exercises"></ol>
+      <div class="stack">
+        <h1 id="question">Daily challenge</h1>
+        <p class="muted" id="sub"></p>
+      </div>
+      <div id="answer" class="stack"></div>
+      <div id="reveal" class="card" hidden aria-live="polite"></div>
+      <div id="record" class="card" hidden>
+        <div class="month">
+          <h2 id="month" aria-live="polite"></h2>
+          <button class="btn" id="earlier" aria-label="Earlier month">←</button>
+          <button class="btn" id="later" aria-label="Later month">→</button>
+        </div>
+        <div class="days" id="days"></div>
+        <p id="streak"></p>
+      </div>
+    </section>
+  </main>
+</Base>
+<script>
+  import { Chess } from 'chess.js';
+  import { Board } from '../lib/board.ts';
+  import { plan, type Task } from '../lib/daily.ts';
+  import { LENGTH, addDays, dayDate, dayKey, isDone, score, streak } from '../lib/days.ts';
+  import { askMate, playMove, reset, type Done, type Stage } from '../lib/exercises.ts';
+  import { nameOpening, playOpening } from '../lib/opening-exercises.ts';
+  import { essentials } from '../lib/openings.ts';
+  import { read, update } from '../lib/store.ts';
+  import { $, base, h, nextButton } from '../lib/ui.ts';
+
+  const board = new Board($('.board-wrap'));
+  const stage: Stage = { board, question: $('#question'), sub: $('#sub'), answer: $('#answer') };
+  const today = dayKey();
+  const tasks = plan(today);
+  const marks = () => read().daily[today] ?? [];
+  const nameOf = (t: Task) => (t.kind === 'mate' ? t.pattern.name : t.kind === 'opening' ? t.name : t.san);
+  const learnLink = (t: Task) => (t.kind === 'mate' ? `${base}checkmates/?learn=${t.pattern.id}` : t.kind === 'opening' ? `${base}openings/?learn=${encodeURIComponent(t.name)}` : '');
+
+  function pips(current = -1) {
+    const m = marks();
+    $('#pips').replaceChildren(...tasks.map((_, i) => {
+      const state = i in m ? (m[i] ? 'right' : 'wrong') : i === current ? 'now' : 'to do';
+      return h('li', { class: state.replace(' ', '-') }, h('span', { class: 'sr' }, `${i + 1}: ${state}`));
+    }));
+  }
+
+  /** The page between exercises: before the first, when you come back halfway, and when the day is done. */
+  function lobby() {
+    reset(stage);
+    const m = marks();
+    const done = m.length >= LENGTH;
+    pips();
+    board.show(new Chess(), { orientation: 'white', lastMove: null });
+    $('#reveal').hidden = true;
+    const date = dayDate(today).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (done) {
+      const right = score(read().daily, today);
+      stage.question.textContent = `${right} of ${LENGTH} today`;
+      stage.sub.textContent = `${right === LENGTH ? 'A perfect day. ' : ''}A new challenge arrives at midnight.`;
+      const missed = tasks.filter((t, i) => !m[i] && learnLink(t));
+      stage.answer.replaceChildren(...(missed.length ? [h('p', {}, 'Worth another look:'), h('ul', { class: 'again' }, ...missed.map((t) => h('li', {}, h('a', { href: learnLink(t) }, nameOf(t)))))] : []));
+    } else {
+      stage.question.textContent = 'Daily challenge';
+      stage.sub.textContent = `${date}. ${m.length ? `You've done ${m.length} of ${LENGTH}.` : 'Ten quick exercises: four moves to find, three checkmates and three openings.'}`;
+      stage.answer.replaceChildren(h('div', { class: 'row' }, h('button', { class: 'btn main', onclick: step }, m.length ? 'Carry on' : 'Start')));
+    }
+    calendar();
+    $('#record').hidden = false;
+  }
+
+  function step() {
+    const at = marks().length;
+    if (at >= LENGTH) return lobby();
+    pips(at);
+    $('#reveal').hidden = true;
+    $('#record').hidden = true;
+    const t = tasks[at];
+    const done: Done = (ok, end) => {
+      update((d) => { (d.daily[today] ??= [])[at] = ok; });
+      pips();
+      const next = nextButton(ok, step, end?.after);
+      if (at === LENGTH - 1) next.textContent = 'See your result';
+      $('#reveal').replaceChildren(
+        h('p', { class: ok ? 'verdict' : 'verdict bad' }, end?.verdict ?? (ok ? 'Right' : 'Not this time')),
+        t.kind === 'move' ? '' : h('h2', {}, nameOf(t)),
+        h('div', { class: 'row' }, next));
+      $('#reveal').hidden = false;
+      next.focus({ preventScroll: true });
+    };
+    if (t.kind === 'move') playMove(stage, t.fen, t.san, done);
+    else if (t.kind === 'mate') askMate(stage, t.pattern, t.pos, t.level, done);
+    else if (t.level === 'hard') playOpening(stage, t.name, 'both', done);
+    else nameOpening(stage, t.name, t.sans, t.level, essentials, done);
+  }
+
+  // ---------- Calendar ----------
+  let shown = today.slice(0, 7);
+  function calendar() {
+    const { daily } = read();
+    const first = `${shown}-01`;
+    const month = dayDate(first);
+    const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    $('#month').textContent = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    $('#days').replaceChildren(
+      ...['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => h('span', { class: 'weekday', 'aria-hidden': 'true' }, d)),
+      ...Array.from({ length }, (_, i) => {
+        const key = addDays(first, i);
+        const did = isDone(daily, key);
+        const cell = h('span', { class: [did ? 'did' : '', key === today ? 'today' : '', key > today ? 'ahead' : ''].join(' ').trim(), title: did ? `${score(daily, key)} of ${LENGTH}` : '' },
+          String(i + 1), did ? h('span', { class: 'sr' }, ` done, ${score(daily, key)} of ${LENGTH}`) : '');
+        if (i === 0) cell.style.gridColumn = String(((month.getDay() + 6) % 7) + 1);
+        return cell;
+      }));
+    $<HTMLButtonElement>('#later').disabled = shown >= today.slice(0, 7);
+    const run = streak(daily, today), total = Object.keys(daily).filter((k) => isDone(daily, k)).length;
+    $('#streak').textContent = run ? `${run} ${run === 1 ? 'day' : 'days'} in a row, ${total} in all.` : total ? `${total} ${total === 1 ? 'day' : 'days'} done in all. Do today's to start a new streak.` : 'Finish the challenge to fill in your first day.';
+  }
+  const turnPage = (n: number) => { const d = dayDate(`${shown}-01`); d.setMonth(d.getMonth() + n); shown = dayKey(d).slice(0, 7); calendar(); };
+  $('#earlier').addEventListener('click', () => turnPage(-1));
+  $('#later').addEventListener('click', () => turnPage(1));
+
+  // Left open overnight: move on to the new day, unless you're in the middle of a question.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && dayKey() !== today && !$('#record').hidden) location.reload(); });
+  lobby();
+</script>

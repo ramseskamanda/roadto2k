@@ -15,6 +15,8 @@ export interface ShowOptions {
 }
 
 export const turn = (c: Chess): Color => (c.turn() === 'w' ? 'white' : 'black');
+/** A filled square. */
+export const mark = (sq: string, brush = 'green'): DrawShape => ({ orig: sq as Key, brush });
 export const arrow = (from: string, to: string, brush = 'green'): DrawShape => ({ orig: from as Key, dest: to as Key, brush });
 
 export class Board {
@@ -24,7 +26,7 @@ export class Board {
   private timer = 0;
   private side: Color = 'white';
 
-  constructor(private wrap: HTMLElement, private onMove?: (m: UserMove) => void) {
+  constructor(private wrap: HTMLElement, public onMove?: (m: UserMove) => void) {
     const el = wrap.querySelector<HTMLElement>('.board')!;
     chessComMarks(el);
     this.cg = Chessground(el, {
