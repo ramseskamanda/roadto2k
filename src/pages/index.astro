@@ -5,7 +5,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const doors = [
   { slug: 'checkmates', title: 'Checkmates', text: 'Name 30 mating patterns on sight, then from two or more moves away.', fen: 'r5rk/ppp2Nbp/1qn3p1/5p2/3P1B2/2P3PP/PP5K/R4R2', label: 'A smothered mate' },
   { slug: 'openings', title: 'Openings', text: 'Learn what each side is playing for, then name it or play it.', fen: 'rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R', label: 'The Sicilian Najdorf' },
-  { slug: 'endgames', title: 'Endgames', text: 'Learn the simple rule behind each basic mate, then play it out against Stockfish.', fen: '8/8/8/8/3k4/5Q2/8/4K3', label: 'A queen and king against a lone king' },
+  { slug: 'endgames', title: 'Endgames', text: 'Learn the simple rule behind each basic ending, then play it out against Stockfish.', fen: '8/8/8/8/3k4/5Q2/8/4K3', label: 'A queen and king against a lone king' },
   { slug: 'vision', title: 'Vision', text: 'See a move in notation and play it before the clock runs out.', fen: 'r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2N1PN2/PP2BPPP/R1BQ1RK1', label: 'A middlegame position' },
   { slug: 'play', title: 'Play it out', text: 'Take over a real position, yours or a master’s, and finish the game.', fen: '8/5pk1/4p1p1/3pP2p/1r1P3P/5KP1/R4P2/8', label: 'A rook endgame' },
 ];
@@ -42,6 +42,7 @@ const doors = [
   import { LENGTH, addDays, dayDate, dayKey, isDone, score, streak } from '../lib/days.ts';
   import { profile } from '../lib/chesscom.ts';
   import { refreshPlayed } from '../lib/played.ts';
+  import { NAMES } from '../content/ending-names.ts';
   import { tips } from '../lib/recommend.ts';
   import { known, read, update } from '../lib/store.ts';
   import { $, base, h } from '../lib/ui.ts';
@@ -108,7 +109,7 @@ const doors = [
   const mates = known('mate:'), ops = known('op:'), ends = known('end:');
   if (mates) stat('checkmates', `${mates} of 30 known`);
   if (ops) stat('openings', `${ops} known`);
-  if (ends) stat('endgames', `${ends} of 4 known`);
+  if (ends) stat('endgames', `${ends} of ${Object.keys(NAMES).length} known`);
   const v = d.best['vision.60'] ?? 0;
   if (v) stat('vision', `Best: ${v} in 60 seconds`);
   const [w, l, dr] = ['win', 'loss', 'draw'].map((k) => d.best[`play.${k}`] ?? 0);

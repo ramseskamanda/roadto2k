@@ -1,14 +1,19 @@
 ---
 import Base from '../layouts/Base.astro';
 import Segment from '../components/Segment.astro';
-import { endings } from '../content/endings.ts';
+import { groups } from '../content/endings.ts';
 ---
 <Base title="Endgames">
   <main class="trainer">
     <div class="board-wrap"><div class="board"></div></div>
     <section class="side">
       <Segment name="endgames.mode" legend="Mode" value="learn" options={[['learn', 'Learn'], ['practice', 'Practice']]} />
-      <Segment name="endgames.which" id="which" legend="Which mate" value="any" options={[['any', 'Any'], ...endings.map((e): [string, string] => [e.id, e.short])]} />
+      <label class="stack" id="which">Which ending
+        <select class="field">
+          <option value="any">Any</option>
+          {groups.map(([title, all]) => <optgroup label={title}>{all.map((e) => <option value={e.id}>{e.name}</option>)}</optgroup>)}
+        </select>
+      </label>
       <div class="tally" id="tally"></div>
       <div class="stack">
         <h1 id="question">Endgames</h1>
@@ -21,20 +26,23 @@ import { endings } from '../content/endings.ts';
 </Base>
 <script>
   import { Chess, type Move } from 'chess.js';
-  import { endings, type Ending } from '../content/endings.ts';
+  import { endings, groups, type Ending } from '../content/endings.ts';
   import { Board, mark, type UserMove } from '../lib/board.ts';
-  import { outcome, start as position, ways } from '../lib/endgames.ts';
+  import { HOLD, keys, outcome, start as position, ways } from '../lib/endgames.ts';
   import { Engine } from '../lib/engine.ts';
   import { reset, type Stage } from '../lib/exercises.ts';
   import { uci } from '../lib/patterns.ts';
-  import { pick, read, record } from '../lib/store.ts';
+  import { pick, read, record, saveSetting, setting } from '../lib/store.ts';
   import { $, Tally, h, nextButton, segment } from '../lib/ui.ts';
 
   const board = new Board($('.board-wrap'));
   const stage: Stage = { board, question: $('#question'), sub: $('#sub'), answer: $('#answer') };
   const tally = new Tally($('#tally'));
   const mode = segment('endgames.mode', () => begin());
-  const which = segment('endgames.which', () => begin());
+  const which = $<HTMLSelectElement>('#which select');
+  which.value = setting('endgames.which', 'any');
+  if (!which.value) which.value = 'any';
+  which.addEventListener('change', () => { saveSetting('endgames.which', which.value); begin(); });
   let engine: Engine | null = null;
   /** Goes up whenever something else takes over, so that a late reply from the engine is dropped. */
   let round = 0;
@@ -52,32 +60,37 @@ import { endings } from '../content/endings.ts';
 
   // ---------- Learn ----------
   const played = (e: Ending) => { const c = new Chess(e.fen); for (const [move, , , reply] of e.line) { c.move(move); if (reply) c.move(reply); } return c; };
-  const preview = (e: Ending) => board.show(played(e), { orientation: 'white' });
+  const side = (e: Ending) => e.you ?? 'white';
+  /** A mate is known by how it ends, the others by how they start. */
+  const preview = (e: Ending) => board.show(e.goal === 'mate' ? played(e) : new Chess(e.fen), { orientation: side(e) });
+  /** The number in front of a move, for White's moves and the very first one. */
+  const number = (e: Ending, i: number) => { const ply = i + (e.you ? 1 : 0); return ply % 2 && i ? '' : h('i', {}, `${(ply >> 1) + 1}${ply % 2 ? '…' : '.'}`); };
 
   function browse() {
-    open('Learn a basic mate', "The endings you should win every time. Each one has a simple rule, so you never have to work it out at the board.");
+    open('Learn an ending', 'The ones worth knowing by heart. Each has a simple rule, so you never have to work it out at the board.');
     preview(endings[0]);
     const { items } = read();
-    stage.answer.replaceChildren(h('ul', { class: 'pick' }, ...endings.map((e) => {
+    stage.answer.replaceChildren(h('ul', { class: 'pick whole' }, ...groups.flatMap(([title, all]) => [h('li', { class: 'head' }, title), ...all.map((e) => {
       const seen = items[`end:${e.id}`];
       const state = !seen ? '' : seen.streak >= 2 ? 'Known' : seen.streak === 0 ? 'Missed last time' : 'Right last time';
       return h('li', {}, h('button', { onclick: () => study(e), onmouseenter: () => preview(e), onfocus: () => preview(e) }, e.name, h('small', {}, state)));
-    })));
+    })])));
   }
 
-  /** "The king goes down and left." */
-  function went(m: Move) {
-    const x = m.to.charCodeAt(0) - m.from.charCodeAt(0), y = +m.to[1] - +m.from[1];
-    return `The king goes ${[y > 0 ? 'up' : y < 0 ? 'down' : '', x > 0 ? 'right' : x < 0 ? 'left' : ''].filter(Boolean).join(' and ')}.`;
+  /** "The king goes down and left.", the way you see it. */
+  function went(e: Ending, m: Move) {
+    if (m.piece !== 'k') return `The ${{ p: 'pawn', r: 'rook', q: 'queen', b: 'bishop', n: 'knight' }[m.piece]} ${m.captured ? 'takes on' : 'goes to'} ${m.to}${m.san.includes('+') ? ', with check' : ''}.`;
+    const up = e.you ? -1 : 1, x = (m.to.charCodeAt(0) - m.from.charCodeAt(0)) * up, y = (+m.to[1] - +m.from[1]) * up;
+    return `The ${e.goal === 'mate' ? '' : 'enemy '}king goes ${[y > 0 ? 'up' : y < 0 ? 'down' : '', x > 0 ? 'right' : x < 0 ? 'left' : ''].filter(Boolean).join(' and ')}.`;
   }
 
   function study(e: Ending) {
-    open(e.name, `Perfect play needs ${e.most} moves at most. You have 50.`);
+    open(e.name, e.about);
     const all = played(e).history({ verbose: true });
     let at = 0;
     const why = h('p', { class: 'why', 'aria-live': 'polite' });
     const moves = h('ol', { class: 'moves', 'aria-label': 'Moves' });
-    all.forEach((m, i) => moves.append(h('li', {}, i % 2 ? '' : h('i', {}, `${i / 2 + 1}.`), h('button', { onclick: () => go(i + 1) }, m.san))));
+    all.forEach((m, i) => moves.append(h('li', {}, number(e, i), h('button', { onclick: () => go(i + 1) }, m.san))));
     const back = h('button', { class: 'btn', onclick: () => go(at - 1) }, 'Back');
     const fwd = h('button', { class: 'btn main', onclick: () => go(at + 1) }, 'Next move');
     const rules = h('ol', { class: 'rules' }, ...e.rules.map((r) => h('li', {}, r)));
@@ -85,9 +98,11 @@ import { endings } from '../content/endings.ts';
       at = Math.max(0, Math.min(all.length, n));
       const c = new Chess(e.fen);
       for (const m of all.slice(0, at)) c.move(m.san);
-      const m = all[at - 1], step = m && e.line[(at - 1) >> 1], white = at % 2 === 1;
-      board.show(c, { orientation: 'white', shapes: white ? ways(c).map((s) => mark(s)) : [] });
-      why.replaceChildren(...(step ? [h('b', {}, `${((at + 1) >> 1)}.${white ? '' : '..'}${m.san}`), white ? step[2] : went(m)] : ['Step through an example to see the rule at work. The marked squares are the ones the king can go to next.']));
+      const m = all[at - 1], step = m && e.line[(at - 1) >> 1], yours = at % 2 === 1, ply = at - (e.you ? 0 : 1);
+      const marked = e.marks === 'keys' ? keys(c) : e.marks && yours ? ways(c) : [];
+      board.show(c, { orientation: side(e), shapes: marked.map((s) => mark(s)) });
+      const about = { ways: ' The marked squares are the ones the king can go to next.', keys: " The marked squares are the pawn's key squares.", none: '' }[e.marks ?? 'none'];
+      why.replaceChildren(...(step ? [h('b', {}, `${(ply >> 1) + 1}.${ply % 2 ? '..' : ''}${m.san}`), yours ? step[2] : went(e, m)] : [`Step through an example to see the rule at work.${about}`]));
       [...rules.children].forEach((li, i) => (step?.[1] === i + 1 ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current')));
       moves.querySelectorAll('button').forEach((b, i) => (i === at - 1 ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
       back.disabled = at === 0;
@@ -97,27 +112,35 @@ import { endings } from '../content/endings.ts';
     stage.answer.replaceChildren(why, h('div', { class: 'row' }, back, fwd), moves);
     $('#reveal').replaceChildren(h('h2', {}, 'The rule'), rules, h('p', {}, h('b', {}, 'Watch out. '), e.trap),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => choose(e) }, 'Practise this one'),
-        h('button', { class: 'link', onclick: begin }, mode() === 'learn' ? 'All basic mates' : 'Back to practice')));
+        h('button', { class: 'link', onclick: begin }, mode() === 'learn' ? 'All endings' : 'Back to practice')));
     $('#reveal').hidden = false;
     go(0);
     scrollTo({ top: 0 });
   }
 
   // ---------- Practice ----------
-  /** Switches the controls to practising this one, as if you had clicked them. */
+  /** Switches the controls to practising this one. */
   function choose(e: Ending) {
-    for (const [name, value] of [['endgames.which', e.id], ['endgames.mode', 'practice']]) $<HTMLInputElement>(`input[name="${name}"][value="${value}"]`).click();
-    // Already practising: the clicks changed nothing.
-    if (!$('#which').offsetParent) begin();
+    which.value = e.id;
+    saveSetting('endgames.which', e.id);
+    mode() === 'practice' ? begin() : $<HTMLInputElement>('input[name="endgames.mode"][value="practice"]').click();
     scrollTo({ top: 0 });
   }
 
+  const task = {
+    mate: "You're White. Give mate within 50 moves.",
+    promote: "You're White. Get your pawn to the other side.",
+    stop: "You're White. Take the pawn before it promotes.",
+    hold: `You're Black. Hold the draw for ${HOLD} moves.`,
+  };
+  const limit = { mate: ' of 50', promote: '', stop: '', hold: ` of ${HOLD}` };
+
   /** A new position, or with `redo` the same one again. */
   function practise(redo?: { ending: Ending; from: string }) {
-    const ending = redo?.ending ?? endings.find((x) => x.id === which()) ?? pick(endings, (x) => `end:${x.id}`);
+    const ending = redo?.ending ?? endings.find((x) => x.id === which.value) ?? pick(endings, (x) => `end:${x.id}`);
     const from = redo?.from ?? position(ending);
-    open(ending.name, "You're White. Give mate within 50 moves.", true);
-    const id = round, chess = new Chess(from);
+    open(ending.name, task[ending.goal], true);
+    const id = round, chess = new Chess(from), me = chess.turn();
     engine ??= new Engine();
     let over = false;
     const moves = h('ol', { class: 'moves', 'aria-label': 'Moves' });
@@ -128,16 +151,16 @@ import { endings } from '../content/endings.ts';
       h('button', { class: 'link', onclick: () => study(ending) }, 'Learn this one')));
 
     const draw = () => {
-      board.show(chess, { orientation: 'white', interactive: !over && chess.turn() === 'w' });
+      board.show(chess, { orientation: side(ending), interactive: !over && chess.turn() === me });
       const sans = chess.history();
-      moves.replaceChildren(...sans.map((s, i) => h('li', {}, i % 2 ? '' : h('i', {}, `${i / 2 + 1}.`),
+      moves.replaceChildren(...sans.map((s, i) => h('li', {}, number(ending, i),
         h('button', { onclick: () => board.look(i + 1), 'aria-current': i === sans.length - 1 ? 'step' : undefined }, s))));
       moves.scrollTop = 1e6;
     };
     board.onLook = (at) => moves.querySelectorAll('button').forEach((b, i) => (i === at - 1 ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
 
-    const ended = () => {
-      const end = outcome(chess);
+    const ended = (cp?: number) => {
+      const end = outcome(chess, ending.goal, cp);
       if (!end) return false;
       over = true;
       draw();
@@ -145,7 +168,7 @@ import { endings } from '../content/endings.ts';
       tally.add(end.won);
       board.flash(end.won ? 'right' : 'wrong');
       const learn = h('button', { class: 'btn', onclick: () => study(ending) }, 'Learn this one');
-      // A moment to enjoy the mate before the next one. After a draw you get the same position again.
+      // A moment to enjoy it before the next one. If it went wrong, you get the same position again.
       const main = end.won ? nextButton(true, next, new Promise((r) => setTimeout(() => r(id === round), 700)))
         : h('button', { class: 'btn main', onclick: again }, 'Try again');
       stage.answer.replaceChildren(moves);
@@ -156,16 +179,16 @@ import { endings } from '../content/endings.ts';
       return true;
     };
     board.onMove = async (m: UserMove) => {
-      if (over || chess.turn() !== 'w') return;
+      if (over || chess.turn() !== me) return;
       chess.move(m);
       draw();
       if (ended()) return;
       try {
-        const { best } = await engine!.search(chess.fen(), { ms: 150 });
+        const { best, cp } = await engine!.search(chess.fen(), { ms: 150 });
         if (id !== round) return;
         chess.move(uci(best));
         draw();
-        if (!ended()) stage.sub.textContent = `Move ${chess.history().length / 2 + 1} of 50`;
+        if (!ended(cp)) stage.sub.textContent = `Move ${chess.history().length / 2 + 1}${limit[ending.goal]}`;
       } catch (err) { if (id === round) stage.sub.textContent = (err as Error).message; }
     };
     draw();

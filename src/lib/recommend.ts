@@ -1,5 +1,5 @@
 // What to work on next, from your games, your practice and your rating. At most one thing from each.
-import { endings } from '../content/endings.ts';
+import { NAMES } from '../content/ending-names.ts';
 import { patterns } from './patterns.ts';
 import type { Data, Played } from './store.ts';
 
@@ -36,8 +36,8 @@ export function fromPractice(items: Data['items'], skip = ''): Tip | null {
   const missed = Object.entries(items).filter(([, r]) => r.w && r.streak === 0).sort((a, b) => b[1].at - a[1].at)
     .flatMap(([k]) => {
       const kind = k.slice(0, k.indexOf(':')), id = k.slice(kind.length + 1);
-      const mate = kind === 'mate' && patterns.find((p) => p.id === id), end = kind === 'end' && endings.find((e) => e.id === id);
-      return mate ? [{ kind, title: mate.name, page: `checkmates/?learn=${id}` }] : end ? [{ kind, title: end.name, page: `endgames/?learn=${id}` }] : kind === 'op' && id !== skip ? [{ kind, title: id, page: learn(id) }] : [];
+      const mate = kind === 'mate' && patterns.find((p) => p.id === id), end = kind === 'end' && NAMES[id as keyof typeof NAMES];
+      return mate ? [{ kind, title: mate.name, page: `checkmates/?learn=${id}` }] : end ? [{ kind, title: end, page: `endgames/?learn=${id}` }] : kind === 'op' && id !== skip ? [{ kind, title: id, page: learn(id) }] : [];
     });
   if (!missed.length) return null;
   const [{ kind, title, page }] = missed, more = missed.filter((m) => m.kind === kind).length - 1;
@@ -55,7 +55,7 @@ export function nextStep({ items, best, settings, rating }: Data): Tip | null {
     if (level && Math.abs(level - right) >= 300) return { from, title: `Play it out at ${right}`, page, why: `Stockfish is set to about ${level}, and you're ${rating.now} in ${rating.kind}. About ${right} makes a closer fight.` };
   }
   if (!Object.keys(best).some((k) => k.startsWith('vision.'))) return { from, title: 'Vision', page: 'vision/', why: "You haven't timed yourself yet. See how many moves you can find in 60 seconds." };
-  if (!endings.some((e) => items[`end:${e.id}`])) return { from, title: 'Endgames', page: 'endgames/', why: `${endings.length} basic mates you should win every time, each with a simple rule. You haven't practised them yet.` };
+  if (!Object.keys(NAMES).some((id) => items[`end:${id}`])) return { from, title: 'Endgames', page: 'endgames/', why: `${Object.keys(NAMES).length} endings worth knowing by heart, each with a simple rule. You haven't practised them yet.` };
   const unseen = patterns.filter((p) => !items[`mate:${p.id}`]);
   if (unseen.length) return { from, title: unseen[0].name, page: `checkmates/?learn=${unseen[0].id}`, why: `${unseen.length === 1 ? 'The only checkmate' : `One of ${unseen.length} checkmates`} you haven't been asked yet. Get to know it first.` };
   return null;

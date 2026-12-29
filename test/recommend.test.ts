@@ -67,6 +67,7 @@ test('practice tip is the latest miss that still stands', () => {
   expect(tip.why).toContain('one other checkmate');
   expect(fromPractice({ 'op:Sicilian Defense': r(1, 0, 20) } as Data['items'], 'Sicilian Defense')).toBeNull();
   expect(fromPractice({ 'end:rook': r(1, 0, 40), ...items })).toMatchObject({ title: 'Rook and king', page: 'endgames/?learn=rook' });
+  expect(fromPractice({ 'end:philidor': r(1, 0, 40) } as Data['items'])).toMatchObject({ title: 'The Philidor position' });
   expect(fromPractice({})).toBeNull();
 });
 

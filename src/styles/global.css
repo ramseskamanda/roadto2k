@@ -91,7 +91,7 @@ button, input, select { font: inherit; color: inherit; }
 .why { background: light-dark(#e4e8de, #1e221b); border-radius: 4px; padding: 0.8rem 1rem; }
 .why b { font-weight: 700; margin-right: 0.35rem; }
 
-.rules { display: grid; gap: 0.15rem; list-style: none; counter-reset: rule; margin: 0 -0.6rem; }
+.rules { display: grid; gap: 0.15rem; text-wrap: pretty; list-style: none; counter-reset: rule; margin: 0 -0.6rem; }
 .rules li { counter-increment: rule; display: grid; grid-template-columns: 1.1rem 1fr; gap: 0.5rem; padding: 0.4rem 0.6rem; border-radius: 4px; }
 .rules li::before { content: counter(rule); color: var(--muted); font-weight: 650; }
 .rules li[aria-current] { background: var(--mark); color: var(--on-mark); }
@@ -109,6 +109,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (hover: none) { .keys { display: none; } }
 
 .pick { list-style: none; max-height: min(26rem, 50dvh); overflow: auto; margin: 0 -0.5rem; }
+.pick.whole { max-height: none; }
 .pick button { width: 100%; text-align: left; border: 0; background: none; padding: 0.5rem; border-radius: 4px; cursor: pointer; display: grid; }
 .pick button:hover { background: light-dark(#e4e8de, #1e221b); }
 .pick small { color: var(--muted); font-size: 0.9rem; }
