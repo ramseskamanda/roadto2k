@@ -3,7 +3,7 @@ import { pack } from '../src/lib/backup.ts';
 import { patterns } from '../src/lib/mates.ts';
 import { byName, essentials, groups, nameOf, popular } from '../src/lib/openings.ts';
 import { expected, firstMoves, tally } from '../src/lib/played.ts';
-import { fromGames, fromPractice, half, levelFor, nextStep, tips } from '../src/lib/recommend.ts';
+import { fromGames, fromPractice, half, levelFor, nextStep, record, tips } from '../src/lib/recommend.ts';
 import type { Archived } from '../src/lib/sources.ts';
 import type { Data, Played } from '../src/lib/store.ts';
 
@@ -40,6 +40,13 @@ test('par follows the ratings', () => {
   expect(expected(1600, 1600)).toBe(0.5);
   expect(expected(1600, 2000)).toBeCloseTo(0.09, 2);
   expect([0, 0.5, 4.5, 6].map(half)).toEqual(['0', '½', '4½', '6']);
+});
+
+test('shows points and the percentage together', () => {
+  expect(record(row('Nimzo-Larsen Attack', 162, 89, 81))).toBe('162 games as White in 30 days, 89 points (55%)');
+  expect(record(row('Queen\'s Pawn Game', 30, 12.5, 14, 'black'))).toBe('30 games as Black in 30 days, 12½ points (42%)');
+  expect(record(row('Bird Opening', 2, 0.5, 1))).toEndWith('½ point (25%)');
+  expect(record(row('Bird Opening', 3, 0, 1))).toEndWith('0 points (0%)');
 });
 
 test('points at the opening that costs the most, not the one that merely lost', () => {

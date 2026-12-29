@@ -15,6 +15,21 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<s
   return el;
 }
 
+/** A small "i" button and the note it opens: while the mouse is over it, or on a click or tap until the next one elsewhere. */
+export function info(label: string, ...text: string[]): [HTMLElement, HTMLElement] {
+  const note = h('div', { class: 'note', popover: 'auto', id: 'info-note' }, ...text.map((t) => h('p', {}, t)));
+  let pinned = false;
+  const mouse = (e: Event) => (e as PointerEvent).pointerType === 'mouse';
+  const button = h('button', {
+    class: 'info', type: 'button', 'aria-label': label, 'aria-describedby': note.id,
+    onpointerenter: (e: Event) => { if (mouse(e)) note.showPopover(); },
+    onpointerleave: (e: Event) => { if (mouse(e) && !pinned) note.hidePopover(); },
+    onclick: () => { pinned = true; note.showPopover(); },
+  }, 'i');
+  note.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'closed') pinned = false; });
+  return [button, note];
+}
+
 /** A remembered segmented control. Returns a getter for the current value. */
 export function segment(name: string, onChange: (v: string) => void): () => string {
   const el = $(`[data-setting="${name}"]`);
