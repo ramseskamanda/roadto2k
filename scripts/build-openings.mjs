@@ -11,10 +11,10 @@ const errors = [];
 const lines = [];
 for (const f of 'abcde') {
   for (const row of read(`data-src/${f}.tsv`).trim().split('\n').slice(1)) {
-    const [eco, name, pgn] = row.split('\t');
+    const [, name, pgn] = row.split('\t');
     const c = new Chess();
     c.loadPgn(pgn);
-    lines.push([name, eco, c.history().join(' ')]);
+    lines.push([name, c.history().join(' ')]);
   }
 }
 const names = new Set(lines.map((l) => l[0]));
@@ -59,20 +59,31 @@ for (const raw of read('src/content/lines.txt').split('\n')) {
   if (!raw.trim() || raw.startsWith('#')) continue;
   const [name, sans = ''] = raw.split('|').map((s) => s.trim());
   if (!names.has(name)) errors.push(`lines.txt: not in the opening list: ${name}`);
-  if (!lines.some((l) => l[0] === name && `${sans} `.startsWith(`${l[2]} `))) errors.push(`lines.txt: the moves don't start with ${name}`);
+  if (!lines.some((l) => l[0] === name && `${sans} `.startsWith(`${l[1]} `))) errors.push(`lines.txt: the moves don't start with ${name}`);
   const c = new Chess();
   try { for (const m of sans.split(' ')) { c.move(m); if (!notes[`${epd(c)} ${m}`]) errors.push(`lines.txt: no reason in moves.txt for ${c.history().join(' ')}`); } } catch { errors.push(`lines.txt: illegal: ${sans}`); }
   deep.push([name, sans]);
 }
 
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
-fs.writeFileSync(new URL('src/data/openings.json', root), JSON.stringify({ lines, ideas, essentials, notes, deep, groups, popular }));
+/** Each row starts with how many words it shares with the row above, then has the rest. openings.ts puts them back together. */
+const pack = (rows) => {
+  let last = [];
+  return rows.map((row) => {
+    const words = row.split(' ');
+    let same = 0;
+    while (same < 35 && same < last.length && last[same] === words[same]) same++;
+    last = words;
+    return same.toString(36) + words.slice(same).join(' ');
+  }).join('\n');
+};
+fs.writeFileSync(new URL('src/data/openings.json', root), JSON.stringify({ lines: [pack(lines.map((l) => l[0])), pack(lines.map((l) => l[1]))], ideas, essentials, notes, deep, groups, popular }));
 
 let covered = 0, total = 0;
 for (const name of essentials) {
-  const l = lines.filter((x) => x[0] === name).sort((a, b) => a[2].length - b[2].length)[0];
+  const l = lines.filter((x) => x[0] === name).sort((a, b) => a[1].length - b[1].length)[0];
   const c = new Chess();
-  for (const m of l[2].split(' ')) { c.move(m); total++; if (notes[`${epd(c)} ${m}`]) covered++; else console.log('  no note:', name, '→', c.history().join(' ')); }
+  for (const m of l[1].split(' ')) { c.move(m); total++; if (notes[`${epd(c)} ${m}`]) covered++; else console.log('  no note:', name, '→', c.history().join(' ')); }
 }
 console.log(`${lines.length} lines, ${names.size} names, ${families.size} families, ${Object.keys(ideas).length} idea cards, ${Object.keys(notes).length} move notes, ${deep.length} longer lines`);
 console.log(`Essentials: ${essentials.length}; ${covered}/${total} of their moves have a written reason`);

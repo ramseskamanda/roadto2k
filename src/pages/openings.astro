@@ -74,6 +74,9 @@ import Segment from '../components/Segment.astro';
   };
 
   // ---------- Learn ----------
+  const plain = (n: string) => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '');
+  /** Every name as the search compares it. Worked out once, at the first letter typed. */
+  let searchable: string[] | undefined;
   function browse() {
     reset(stage);
     board.show(new Chess(), { orientation: 'white', lastMove: null });
@@ -94,9 +97,10 @@ import Segment from '../components/Segment.astro';
       ...groups.flatMap(([title, all]) => section(title, all.map((n) => row(n)))),
     ];
     const draw = (q: string) => {
-      const want = q.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '');
-      const plain = (n: string) => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '');
-      const hits = want ? names.filter((n) => want.split(/\s+/).every((w) => plain(n).includes(w))).sort((a, b) => a.length - b.length).slice(0, 60) : [];
+      const want = plain(q.trim());
+      if (want) searchable ??= names.map(plain);
+      const words = want.split(/\s+/);
+      const hits = want ? names.filter((_, i) => words.every((w) => searchable![i].includes(w))).sort((a, b) => a.length - b.length).slice(0, 60) : [];
       list.replaceChildren(...(want ? hits.map((n) => row(n)) : sections()));
       if (want && !hits.length) list.replaceChildren(h('li', { class: 'muted' }, 'No opening by that name.'));
     };

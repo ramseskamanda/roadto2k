@@ -2,3 +2,5 @@ node_modules/
 dist/
 .astro/
 .DS_Store
+# Backups saved from the site: they hold a Chess.com username.
+road-to-2k-*.json

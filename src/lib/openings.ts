@@ -2,13 +2,24 @@
 import data from '../data/openings.json';
 
 export interface Idea { tags: string[]; idea: string; white: string; black: string }
-type Line = [name: string, eco: string, sans: string];
-const { lines, ideas, essentials, notes, deep, groups, popular } = data as unknown as
-  { lines: Line[]; ideas: Record<string, Idea>; essentials: string[]; notes: Record<string, string>; deep: [name: string, sans: string][]; groups: [title: string, names: string[]][]; popular: string[] };
+const { lines: packed, ideas, essentials, notes, deep, groups, popular } = data as unknown as
+  { lines: [names: string, sans: string]; ideas: Record<string, Idea>; essentials: string[]; notes: Record<string, string>; deep: [name: string, sans: string][]; groups: [title: string, names: string[]][]; popular: string[] };
+
+/** Each row starts with how many words it shares with the row above. See build-openings.mjs. */
+function unpack(text: string): string[] {
+  let last: string[] = [];
+  return text.split('\n').map((row) => {
+    const same = parseInt(row[0], 36);
+    last = row.length > 1 ? [...last.slice(0, same), ...row.slice(1).split(' ')] : last.slice(0, same);
+    return last.join(' ');
+  });
+}
+const sansOf = unpack(packed[1]);
+const lines = unpack(packed[0]).map((name, i): [name: string, sans: string] => [name, sansOf[i]]);
 
 /** Every way to reach each named opening, shortest first. */
 const byName = new Map<string, string[][]>();
-for (const [name, , sans] of lines) byName.set(name, [...(byName.get(name) ?? []), sans.split(' ')]);
+for (const [name, sans] of lines) byName.set(name, [...(byName.get(name) ?? []), sans.split(' ')]);
 for (const v of byName.values()) v.sort((a, b) => a.length - b.length);
 
 const names = [...byName.keys()];
@@ -24,7 +35,7 @@ export function ideaFor(name: string): [about: string, idea: Idea] {
 }
 
 export interface Branch { name: string; sans: string[] }
-const nameAt = new Map(lines.map(([name, , sans]) => [sans, name]));
+const nameAt = new Map(lines.map(([name, sans]) => [sans, name]));
 /** The most exact name for a game that starts like this. */
 export function nameOf(sans: string[]): string | undefined {
   for (let n = sans.length; n; n--) { const name = nameAt.get(sans.slice(0, n).join(' ')); if (name) return name; }
@@ -34,7 +45,7 @@ export function branches(name: string): Branch[] {
   const found = new Map<string, { sans: string[]; size: number }>();
   for (const mine of byName.get(name)!) {
     const start = `${mine.join(' ')} `;
-    for (const [, , line] of lines) {
+    for (const [, line] of lines) {
       if (!line.startsWith(start)) continue;
       const sans = line.split(' ');
       // Walk on from here to the first opening with another name.
@@ -54,4 +65,4 @@ export function branches(name: string): Branch[] {
 export const mainLines = (name: string): Branch[] =>
   deep.filter(([, sans]) => byName.get(name)!.some((v) => `${sans} `.startsWith(`${v.join(' ')} `))).map(([n, sans]) => ({ name: n, sans: sans.split(' ') }));
 
-export { byName, essentials, families, groups, popular, names, notes, scopes };
+export { byName, essentials, families, groups, lines, popular, names, notes, scopes };

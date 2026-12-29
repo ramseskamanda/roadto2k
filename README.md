@@ -16,6 +16,15 @@ Settings, in the header of every page, changes the pieces, board colours, legal-
 
 ← and → step back and forth through the moves on any board.
 
+## What it connects to
+
+There is no server, key or account of ours behind the site, so there is nothing of ours to abuse or run up. Your own browser asks for these, from your own connection:
+
+- **Chess.com's public API**, read-only, only once you've entered a username: your ratings when you open the home page, and the last 30 days of games at most every six hours, plus once per visit when you play your own games. A username can only be typed in or loaded from a backup, never passed in a link, and only letters, numbers, dashes and underscores are accepted.
+- **Lichess' masters database**, when you ask for a master game.
+
+Your username and progress stay in your browser. Backups contain the username, so `.gitignore` keeps them out of the repository.
+
 ## Run it
 
 You need [Bun](https://bun.sh).

@@ -1,9 +1,10 @@
 // The longer lines: every move explained, and none of them a mistake according to Stockfish.
 import { expect, test } from 'bun:test';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import { Chess } from 'chess.js';
 import { steps } from '../src/lib/explain.ts';
-import { branches, byName, mainLines, names, notes } from '../src/lib/openings.ts';
+import { branches, byName, lines as book, mainLines, names, notes } from '../src/lib/openings.ts';
 
 const lines = [...new Map(names.flatMap(mainLines).map((l) => [l.sans.join(' '), l])).values()];
 const engine = new URL('../public/engine/stockfish-19-lite-single.js', import.meta.url).pathname;
@@ -63,4 +64,10 @@ test('every opening leads only to openings that continue it', () => {
       expect(starts.some((s) => b.sans.join(' ').startsWith(s))).toBe(true);
     }
   }
+});
+
+test('the packed opening list gives back every line of the source files', () => {
+  const rows = [...'abcde'].flatMap((f) => fs.readFileSync(new URL(`../data-src/${f}.tsv`, import.meta.url), 'utf8').trim().split('\n').slice(1)).map((r) => r.split('\t'));
+  expect(book.map(([name]) => name)).toEqual(rows.map((r) => r[1]));
+  expect(book.map(([, sans]) => sans)).toEqual(rows.map((r) => r[2].replace(/\d+\. ?/g, '').trim()));
 });

@@ -39,7 +39,9 @@ const doors = [
 </Base>
 <script>
   import { LENGTH, addDays, dayDate, dayKey, isDone, score, streak } from '../lib/days.ts';
-  import { profile } from '../lib/sources.ts';
+  import { profile } from '../lib/chesscom.ts';
+  import { refreshPlayed } from '../lib/played.ts';
+  import { tips } from '../lib/recommend.ts';
   import { known, read, update } from '../lib/store.ts';
   import { $, base, h } from '../lib/ui.ts';
 
@@ -49,8 +51,7 @@ const doors = [
   const move = (rank: number) => { pawn.style.transform = `translateX(${(Math.max(1, Math.min(8, Math.floor(rank))) - 1) * 100}%)`; };
   move(2);
 
-  async function advise() {
-    const { tips } = await import('../lib/recommend.ts');
+  function advise() {
     const d = read(), list = tips(d);
     $('#tips-list').replaceChildren(...list.map((t) => h('li', {}, h('a', { href: base + t.page }, h('small', {}, t.from), h('h3', {}, t.title), h('p', {}, t.why)))));
     $('#tips').hidden = !list.length;
@@ -63,9 +64,8 @@ const doors = [
     const now = p[kind];
     update((d) => { d.user = p.username; d.rating = now ? { now, kind } : undefined; if (now) d.start ??= now; });
     form.hidden = true;
-    void advise();
-    // The openings are a big download, so only for people with games to match them to.
-    import('../lib/played.ts').then((m) => m.refreshPlayed()).then((fresh) => { if (fresh) return advise(); }).catch(() => {});
+    advise();
+    refreshPlayed().then((fresh) => { if (fresh) return advise(); }).catch(() => {});
     if (!now) { $('#line').textContent = `${p.username} has no rated games on Chess.com yet.`; return; }
     const start = Math.min(read().start ?? now, GOAL - 60);
     const step = (GOAL - start) / 6;
@@ -87,7 +87,7 @@ const doors = [
   const d = read();
   if (d.user) { form.hidden = true; $('#line').textContent = ''; show(d.user).catch((err) => { $('#line').textContent = err.message; }); }
 
-  void advise();
+  advise();
 
   // The last seven days, today on the right.
   const today = dayKey(), done = isDone(d.daily, today), run = streak(d.daily, today), begun = d.daily[today]?.length ?? 0;

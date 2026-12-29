@@ -1,4 +1,4 @@
-# Longer main lines for the openings you play most, shown in Learn on every opening they pass through.
+# Longer main lines, shown in Learn on every opening they pass through.
 # One per line:  name in the opening list | moves
 # The moves are the ones played most in the Lichess masters database, checked with Stockfish.
 # Each move needs a reason in moves.txt. Run `bun run data` after editing.

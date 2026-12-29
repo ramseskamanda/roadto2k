@@ -38,7 +38,8 @@ import { LEVELS } from '../lib/recommend.ts';
   import { Board, arrow, turn, type Color, type UserMove } from '../lib/board.ts';
   import { Engine } from '../lib/engine.ts';
   import { notation } from '../lib/explain.ts';
-  import { masterGame, myGame, profile, type Game } from '../lib/sources.ts';
+  import { profile } from '../lib/chesscom.ts';
+  import { masterGame, myGame, type Game } from '../lib/sources.ts';
   import { read, saveSetting, setting, shuffle, update } from '../lib/store.ts';
   import { $, h, segment } from '../lib/ui.ts';
 
@@ -108,8 +109,8 @@ import { LEVELS } from '../lib/recommend.ts';
       engine ??= new Engine();
       if (source() === 'mine') game = await myGame(read().user!);
       else {
-        const { lines } = (await import('../data/openings.json')).default as unknown as { lines: [string, string, string][] };
-        game = await masterGame(lines.filter(([n, , s]) => !n.includes(',') && s.split(' ').length >= 4).map((l) => l[2]));
+        const { lines } = await import('../lib/openings.ts');
+        game = await masterGame(lines.filter(([n, s]) => !n.includes(',') && s.split(' ').length >= 4).map((l) => l[1]));
       }
       if (id !== round) return;
       await choosePosition(id);

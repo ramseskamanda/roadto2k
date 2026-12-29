@@ -1,4 +1,4 @@
-// Builds src/data/mates.json. Every position is replayed and must end in checkmate.
+// Builds src/data/patterns.json and mates.json. Every position is replayed and must end in checkmate.
 import fs from 'node:fs';
 import { Chess } from 'chess.js';
 import { patterns, positions } from '../src/content/mates.mjs';
@@ -45,7 +45,8 @@ for (const { id, theme } of patterns.filter((p) => p.theme)) {
   for (const x of [...long, ...mine.filter((y) => !long.includes(y))].slice(0, PER_PATTERN)) add(id, x.fen, x.line.split(' '), { id: x.id });
 }
 
-fs.writeFileSync(new URL('src/data/mates.json', root), JSON.stringify({ patterns: patterns.map(({ theme, ...p }) => p), positions: out }));
+fs.writeFileSync(new URL('src/data/patterns.json', root), JSON.stringify(patterns.map(({ theme, ...p }) => p)));
+fs.writeFileSync(new URL('src/data/mates.json', root), JSON.stringify(out));
 const hard = out.filter((x) => x.line.includes(' '));
 console.log(`${patterns.length} patterns, ${out.length} positions, ${hard.length} usable in hard mode`);
 console.log('No hard positions:', patterns.filter((p) => !hard.some((x) => x.p === p.id)).map((p) => p.name).join(', '));

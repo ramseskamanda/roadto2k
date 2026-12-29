@@ -1,13 +1,12 @@
 // The mating patterns, and why a mate is mate. No page code in here, so tests and the daily challenge can use it too.
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import data from '../data/mates.json';
+import type { Pattern } from './patterns.ts';
 
-export interface Pattern { id: string; name: string; aka: string[]; how: string; like?: string[] }
+export * from './patterns.ts';
 export interface Position { p: string; fen: string; line: string; id?: string }
-export const patterns = data.patterns as Pattern[];
-export const positions = data.positions as Position[];
+export const positions = data as Position[];
 
-export const uci = (u: string) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 /** Positions of a pattern. `hard` keeps those that start two or more moves before the mate. */
 export const examples = (p: Pattern, hard = false) => positions.filter((x) => x.p === p.id && (!hard || x.line.includes(' ')));
 

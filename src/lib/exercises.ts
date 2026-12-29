@@ -3,7 +3,8 @@
 import { Chess } from 'chess.js';
 import { arrow, turn, type Board, type Color } from './board.ts';
 import { gradeMate } from './match.ts';
-import { patterns, uci, type Pattern, type Position } from './mates.ts';
+import type { Position } from './mates.ts';
+import { patterns, uci, type Pattern } from './patterns.ts';
 import { record, shuffle } from './store.ts';
 import { askChoices, askTyped, autoNext, cancelNext } from './ui.ts';
 

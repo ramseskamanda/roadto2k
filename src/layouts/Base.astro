@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import font from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import Settings from '../components/Settings.astro';
 const { title, description = 'Checkmate patterns, openings, board vision and play-it-out training.' } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -13,6 +14,7 @@ const links = [['daily', 'Daily'], ['checkmates', 'Checkmates'], ['openings', 'O
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />
     <script is:inline>
       // Before first paint, so the chosen board doesn't flash in late. Settings.astro does the rest.
       try { for (const [k, v] of Object.entries(JSON.parse(localStorage.roadto2k).settings)) if (k.startsWith('board.')) document.documentElement.dataset[k.slice(6)] = v; } catch {}

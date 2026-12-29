@@ -1,4 +1,5 @@
 // Saving progress to a file and loading it back. Loading adds to what this browser has and never takes away.
+import { isUsername } from './chesscom.ts';
 import type { Data, Rec } from './store.ts';
 
 const APP = 'roadto2k';
@@ -22,7 +23,7 @@ export function unpack(text: string): Data {
     best: only<number>(d.best, isCount),
     settings: only<string>(d.settings, (v) => typeof v === 'string'),
     daily: only<boolean[]>(d.daily, (v, k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(v) && v.every((x) => typeof x === 'boolean')),
-    user: typeof d.user === 'string' ? d.user : undefined,
+    user: typeof d.user === 'string' && isUsername(d.user) ? d.user : undefined,
     start: isCount(d.start) ? d.start : undefined,
   };
 }

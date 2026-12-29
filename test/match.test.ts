@@ -1,12 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { gradeOpening, gradeMate } from '../src/lib/match.ts';
-
-const { lines } = JSON.parse(fs.readFileSync(new URL('../src/data/openings.json', import.meta.url), 'utf8'));
-const names: string[] = [...new Set<string>(lines.map((l: string[]) => l[0]))];
-const families = [...new Set(names.map((n) => n.split(':')[0]))];
-const mates = JSON.parse(fs.readFileSync(new URL('../src/data/mates.json', import.meta.url), 'utf8')).patterns;
+import { families, names } from '../src/lib/openings.ts';
+import { patterns as mates } from '../src/lib/patterns.ts';
 
 test('every opening accepts its own full name', () => {
   const bad = names.filter((n) => gradeOpening(n, n, families).grade !== 'right');

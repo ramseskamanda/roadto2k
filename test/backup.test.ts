@@ -33,3 +33,9 @@ test('other files are refused, and broken entries are left out', () => {
   const odd = { items: { a: { r: 'x' }, b: 3 }, best: { v: 'high', w: -1 }, settings: { s: 5 }, daily: { yesterday: all, '2027-01-01': ['yes'], '2027-01-02': all }, user: 7, start: 'low' };
   expect(unpack(JSON.stringify({ app: 'roadto2k', version: 1, data: odd }))).toEqual({ ...empty, daily: { '2027-01-02': all } });
 });
+
+test('a backup cannot smuggle in an address as a username', () => {
+  const file = (user: string) => JSON.stringify({ app: 'roadto2k', version: 1, data: { user } });
+  expect(unpack(file('Some_Player-1')).user).toBe('Some_Player-1');
+  for (const bad of ['../../match', 'a/b', 'a?b', 'a b', '', 'x'.repeat(51)]) expect(unpack(file(bad)).user).toBeUndefined();
+});

@@ -1,5 +1,5 @@
 // What to work on next, from your games, your practice and your rating. At most one thing from each.
-import { patterns } from './mates.ts';
+import { patterns } from './patterns.ts';
 import type { Data, Played } from './store.ts';
 
 export interface Tip { from: string; title: string; why: string; page: string }
@@ -11,7 +11,7 @@ export const levelFor = (rating: number) => LEVELS.find((l) => l > rating) ?? LE
 const side = (p: Played) => (p.color === 'white' ? 'White' : 'Black');
 /** 4.5 becomes "4½" */
 export const half = (n: number) => { const r = Math.round(n * 2) / 2; return r % 1 ? `${Math.floor(r) || ''}½` : String(r); };
-/** "162 games as White in 30 days, 89 points (55%)" */
+/** "40 games as White in 30 days, 22 points (55%)" */
 export const record = (p: Played) => `${p.games} ${p.games === 1 ? 'game' : 'games'} as ${side(p)} in 30 days, ${half(p.points)} ${p.points > 0 && p.points <= 1 ? 'point' : 'points'} (${Math.round((p.points / p.games) * 100)}%)`;
 const learn = (name: string) => `openings/?learn=${encodeURIComponent(name)}`;
 

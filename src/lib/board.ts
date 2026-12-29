@@ -2,7 +2,7 @@ import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
-import { Chess } from 'chess.js';
+import { Chess, type Move } from 'chess.js';
 import { chessComMarks } from './arrows.ts';
 
 export type Color = 'white' | 'black';
@@ -28,6 +28,7 @@ export class Board {
   /** How many moves before the latest one is on the board. */
   private back = 0;
   private playing = false;
+  private past?: { of: Chess; fen: string; moves: Move[] };
   /** Called when you look back or forward, with the number of moves played at that point. */
   onLook?: (ply: number) => void;
   /** Takes over the arrow keys, for pages that step through moves themselves. */
@@ -60,14 +61,21 @@ export class Board {
       const t = e.target;
       if (!by || t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && (t.type === 'radio' || t.value))) return;
       if (this.onStep) this.onStep(by);
-      else if (!this.look(this.chess.history().length - this.back + by)) return;
+      else if (!this.look(this.moves().length - this.back + by)) return;
       e.preventDefault();
     });
   }
 
+  /** The moves so far. chess.js replays the whole game to list them, too slow for every press of an arrow key. */
+  private moves(): Move[] {
+    const of = this.chess, fen = of.fen();
+    if (this.past?.of !== of || this.past.fen !== fen) this.past = { of, fen, moves: of.history({ verbose: true }) };
+    return this.past.moves;
+  }
+
   /** Shows the board as it was after that many moves. Only looks: the game itself doesn't change. */
   look(ply: number, shapes: DrawShape[] = []): boolean {
-    const moves = this.chess.history({ verbose: true });
+    const moves = this.moves();
     const back = moves.length - Math.max(0, Math.min(moves.length, ply));
     if (this.playing || back === this.back) return false;
     if (!back) this.show(this.chess, this.last);
@@ -103,7 +111,7 @@ export class Board {
     const color = turn(chess);
     this.side = o.orientation ?? this.side;
     if (o.lastMove === undefined) {
-      const h = chess.history({ verbose: true }).at(-1);
+      const h = this.moves().at(-1);
       o.lastMove = h ? [h.from, h.to] : null;
     }
     this.cg.set({
