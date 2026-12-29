@@ -1,0 +1,76 @@
+---
+import Base from '../layouts/Base.astro';
+import MiniBoard from '../components/MiniBoard.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const doors = [
+  { slug: 'checkmates', title: 'Checkmates', text: 'Name 30 mating patterns on sight, then from two or more moves away.', fen: 'r5rk/ppp2Nbp/1qn3p1/5p2/3P1B2/2P3PP/PP5K/R4R2', label: 'A smothered mate' },
+  { slug: 'openings', title: 'Openings', text: 'Learn what each side is playing for, then name it or play it.', fen: 'rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R', label: 'The Sicilian Najdorf' },
+  { slug: 'vision', title: 'Vision', text: 'See a move in notation and play it before the clock runs out.', fen: 'r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2N1PN2/PP2BPPP/R1BQ1RK1', label: 'A middlegame position' },
+  { slug: 'play', title: 'Play it out', text: 'Take over a real position, yours or a master’s, and finish the game.', fen: '8/5pk1/4p1p1/3pP2p/1r1P3P/5KP1/R4P2/8', label: 'A rook endgame' },
+];
+---
+<Base>
+  <main class="home">
+    <section class="road">
+      <h1 id="head">Promote to 2000 in 2027</h1>
+      <p class="muted" id="line">Your pawn starts on the second rank. It promotes when your rating does.</p>
+      <div class="track" id="track" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, i) => <div class={i === 7 ? 'goal' : undefined}>{i === 7 ? '2000' : ''}</div>)}
+        <span class="pawn wP"></span>
+      </div>
+      <form id="connect" class="connect">
+        <input class="field" name="user" placeholder="Chess.com username" aria-label="Chess.com username" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button class="btn main">Connect</button>
+      </form>
+    </section>
+    <ul class="doors">
+      {doors.map((d) => <li><a href={`${base}${d.slug}/`}><MiniBoard fen={d.fen} label={d.label} /><div><h2>{d.title}</h2><p>{d.text}</p><p class="stat" data-stat={d.slug}></p></div></a></li>)}
+    </ul>
+  </main>
+</Base>
+<script>
+  import { profile } from '../lib/sources.ts';
+  import { known, read, update } from '../lib/store.ts';
+  import { $ } from '../lib/ui.ts';
+
+  const GOAL = 2000;
+  const form = $<HTMLFormElement>('#connect');
+  const pawn = $('.pawn');
+  const move = (rank: number) => { pawn.style.transform = `translateX(${(Math.max(1, Math.min(8, Math.floor(rank))) - 1) * 100}%)`; };
+  move(2);
+
+  async function show(user: string) {
+    const p = await profile(user);
+    const kind = p.rapid ? 'rapid' : p.blitz ? 'blitz' : 'bullet';
+    const now = p[kind];
+    update((d) => { d.user = p.username; if (now) d.start ??= now; });
+    form.hidden = true;
+    if (!now) { $('#line').textContent = `${p.username} has no rated games on Chess.com yet.`; return; }
+    const start = Math.min(read().start ?? now, GOAL - 60);
+    const step = (GOAL - start) / 6;
+    [...document.querySelectorAll('#track > div')].forEach((el, i) => { el.textContent = String(Math.round(start + (i - 1) * step)); });
+    move(2 + (now - start) / step);
+    const days = Math.max(0, Math.ceil((Date.UTC(2028, 0, 1) - Date.now()) / 86400_000));
+    $('#line').textContent = now >= GOAL
+      ? `${p.username} is ${now} in ${kind}. Promoted!`
+      : `${p.username} is ${now} in ${kind}. ${GOAL - now} points to go, ${days} days until the end of 2027.`;
+  }
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const input = $<HTMLInputElement>('input', form);
+    $('#line').textContent = 'Looking you up…';
+    try { await show(input.value); } catch (err) { $('#line').textContent = (err as Error).message; input.select(); }
+  };
+
+  const d = read();
+  if (d.user) { form.hidden = true; $('#line').textContent = ''; show(d.user).catch((err) => { $('#line').textContent = err.message; }); }
+  const stat = (k: string, t: string) => { $(`[data-stat="${k}"]`).textContent = t; };
+  const mates = known('mate:'), ops = known('op:');
+  if (mates) stat('checkmates', `${mates} of 30 known`);
+  if (ops) stat('openings', `${ops} known`);
+  const v = d.best['vision.60'] ?? 0;
+  if (v) stat('vision', `Best: ${v} in 60 seconds`);
+  const [w, l, dr] = ['win', 'loss', 'draw'].map((k) => d.best[`play.${k}`] ?? 0);
+  if (w + l + dr) stat('play', `${w} won, ${dr} drawn, ${l} lost`);
+</script>

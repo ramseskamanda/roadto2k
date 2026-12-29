@@ -1,0 +1,59 @@
+/* Chess.com-style board on top of Chessground: coordinates inside the squares, yellow last move,
+   dots and rings for legal moves. The data-* attributes come from the settings popup. */
+@import '@lichess-org/chessground/assets/chessground.base.css';
+@import './pieces.css';
+
+:root, [data-squares='green'] { --sq-light: #ebecd0; --sq-dark: #739552; }
+[data-squares='brown'] { --sq-light: #f0d9b5; --sq-dark: #b58863; }
+[data-squares='blue'] { --sq-light: #e9edf0; --sq-dark: #5b7fa3; }
+[data-squares='purple'] { --sq-light: #eeeaf3; --sq-dark: #8a78b4; }
+[data-squares='grey'] { --sq-light: #e3e5e6; --sq-dark: #868d94; }
+
+.board-wrap { position: relative; width: 100%; aspect-ratio: 1; }
+.board { width: 100%; height: 100%; }
+.board.cg-wrap, .mini { border-radius: 4px; }
+cg-board, .mini {
+  background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+/* Highlights are colours and move hints are images, so a square can show both. */
+cg-board square.last-move, cg-board square.selected { background-color: rgb(255 255 51 / 0.5); }
+cg-board square.check { background-color: rgb(235 97 80 / 0.8); }
+cg-board square.move-dest { background-image: radial-gradient(rgb(0 0 0 / 0.16) 23%, transparent 24%); }
+cg-board square.oc.move-dest { background-image: radial-gradient(transparent 0 56%, rgb(0 0 0 / 0.16) 57% 69%, transparent 70%); }
+@media (hover: hover) {
+  cg-board square.move-dest:hover { background-image: none; box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.65); }
+}
+[data-last='off'] cg-board square.last-move:not(.selected, .check) { background-color: transparent; }
+[data-dests='off'] cg-board square.move-dest { background-image: none; box-shadow: none; }
+[data-coords='off'] .cg-wrap coords { display: none; }
+.cg-wrap .cg-shapes { opacity: 1; }
+/* Right-clicked squares: red, or orange with Shift or Ctrl. Arrows have those two the other way round. */
+.cg-wrap .cg-shapes circle { display: none; }
+.cg-wrap .cg-shapes-below { border-radius: 4px; }
+.marks rect { opacity: 0.8; }
+.marks rect[fill='#ffb933'] { fill: rgb(235 97 80); }
+.marks rect[fill='#d3473a'] { fill: #ffb933; }
+
+.cg-wrap coords { opacity: 1; font: 600 clamp(9px, 1.9cqi, 15px)/1 var(--font); text-transform: none; z-index: 1; }
+.board { container-type: inline-size; }
+.cg-wrap coords.ranks, .cg-wrap coords.ranks.left { left: 0; top: 0; width: 12.5%; align-items: flex-start; }
+.cg-wrap coords.ranks coord { transform: none; padding: 5% 6%; flex: 1 1 0; }
+.cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: auto; text-transform: none; }
+.cg-wrap coords.files coord { flex: 1 1 0; text-align: right; padding: 0 0.7% 0.7% 0; }
+.cg-wrap coords coord:nth-child(odd), .cg-wrap coords.black coord:nth-child(even) { color: var(--sq-light); }
+.cg-wrap coords coord:nth-child(even), .cg-wrap coords.black coord:nth-child(odd) { color: var(--sq-dark); }
+
+.promo { position: absolute; z-index: 20; width: 12.5%; display: flex; background: #fff; border-radius: 4px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.45); }
+.promo button { aspect-ratio: 1; width: 100%; border: 0; padding: 0; background-color: transparent; background-size: cover; cursor: pointer; }
+.promo button:hover, .promo button:focus-visible { background-color: #f0ee6a; }
+
+.mini { position: relative; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); aspect-ratio: 1; }
+.mini i { background-size: cover; }
+
+.board-wrap.wrong::after, .board-wrap.right::after { content: ''; position: absolute; inset: 0; border-radius: 4px; pointer-events: none; z-index: 15; animation: flash 0.45s ease-out forwards; }
+.board-wrap.wrong::after { box-shadow: inset 0 0 0 8px #d3473a; }
+.board-wrap.right::after { box-shadow: inset 0 0 0 8px #f0ee6a; }
+@keyframes flash { to { opacity: 0; } }

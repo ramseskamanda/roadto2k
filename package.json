@@ -1,0 +1,20 @@
+{
+  "name": "roadto2k",
+  "type": "module",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "astro dev",
+    "data": "bun scripts/build-openings.mjs && bun scripts/build-mates.mjs",
+    "test": "bun test",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@lichess-org/chessground": "^10.5.0",
+    "astro": "^7.5.4",
+    "chess.js": "^1.4.0"
+  }
+}

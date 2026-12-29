@@ -1,0 +1,39 @@
+/* One block of picture variables per piece set. `data-pieces` on <html> picks the set for the whole site;
+   on any other element it picks it for that element only (the previews in the settings popup). */
+:root, [data-pieces='rounded'] {
+  --wK: url('../assets/pieces/rounded/wK.svg'); --wQ: url('../assets/pieces/rounded/wQ.svg'); --wR: url('../assets/pieces/rounded/wR.svg'); --wB: url('../assets/pieces/rounded/wB.svg'); --wN: url('../assets/pieces/rounded/wN.svg'); --wP: url('../assets/pieces/rounded/wP.svg');
+  --bK: url('../assets/pieces/rounded/bK.svg'); --bQ: url('../assets/pieces/rounded/bQ.svg'); --bR: url('../assets/pieces/rounded/bR.svg'); --bB: url('../assets/pieces/rounded/bB.svg'); --bN: url('../assets/pieces/rounded/bN.svg'); --bP: url('../assets/pieces/rounded/bP.svg');
+}
+[data-pieces='classic'] {
+  --wK: url('../assets/pieces/classic/wK.svg'); --wQ: url('../assets/pieces/classic/wQ.svg'); --wR: url('../assets/pieces/classic/wR.svg'); --wB: url('../assets/pieces/classic/wB.svg'); --wN: url('../assets/pieces/classic/wN.svg'); --wP: url('../assets/pieces/classic/wP.svg');
+  --bK: url('../assets/pieces/classic/bK.svg'); --bQ: url('../assets/pieces/classic/bQ.svg'); --bR: url('../assets/pieces/classic/bR.svg'); --bB: url('../assets/pieces/classic/bB.svg'); --bN: url('../assets/pieces/classic/bN.svg'); --bP: url('../assets/pieces/classic/bP.svg');
+}
+[data-pieces='merida'] {
+  --wK: url('../assets/pieces/merida/wK.svg'); --wQ: url('../assets/pieces/merida/wQ.svg'); --wR: url('../assets/pieces/merida/wR.svg'); --wB: url('../assets/pieces/merida/wB.svg'); --wN: url('../assets/pieces/merida/wN.svg'); --wP: url('../assets/pieces/merida/wP.svg');
+  --bK: url('../assets/pieces/merida/bK.svg'); --bQ: url('../assets/pieces/merida/bQ.svg'); --bR: url('../assets/pieces/merida/bR.svg'); --bB: url('../assets/pieces/merida/bB.svg'); --bN: url('../assets/pieces/merida/bN.svg'); --bP: url('../assets/pieces/merida/bP.svg');
+}
+[data-pieces='celtic'] {
+  --wK: url('../assets/pieces/celtic/wK.svg'); --wQ: url('../assets/pieces/celtic/wQ.svg'); --wR: url('../assets/pieces/celtic/wR.svg'); --wB: url('../assets/pieces/celtic/wB.svg'); --wN: url('../assets/pieces/celtic/wN.svg'); --wP: url('../assets/pieces/celtic/wP.svg');
+  --bK: url('../assets/pieces/celtic/bK.svg'); --bQ: url('../assets/pieces/celtic/bQ.svg'); --bR: url('../assets/pieces/celtic/bR.svg'); --bB: url('../assets/pieces/celtic/bB.svg'); --bN: url('../assets/pieces/celtic/bN.svg'); --bP: url('../assets/pieces/celtic/bP.svg');
+}
+[data-pieces='modern'] {
+  --wK: url('../assets/pieces/modern/wK.svg'); --wQ: url('../assets/pieces/modern/wQ.svg'); --wR: url('../assets/pieces/modern/wR.svg'); --wB: url('../assets/pieces/modern/wB.svg'); --wN: url('../assets/pieces/modern/wN.svg'); --wP: url('../assets/pieces/modern/wP.svg');
+  --bK: url('../assets/pieces/modern/bK.svg'); --bQ: url('../assets/pieces/modern/bQ.svg'); --bR: url('../assets/pieces/modern/bR.svg'); --bB: url('../assets/pieces/modern/bB.svg'); --bN: url('../assets/pieces/modern/bN.svg'); --bP: url('../assets/pieces/modern/bP.svg');
+}
+[data-pieces='papercut'] {
+  --wK: url('../assets/pieces/papercut/wK.svg'); --wQ: url('../assets/pieces/papercut/wQ.svg'); --wR: url('../assets/pieces/papercut/wR.svg'); --wB: url('../assets/pieces/papercut/wB.svg'); --wN: url('../assets/pieces/papercut/wN.svg'); --wP: url('../assets/pieces/papercut/wP.svg');
+  --bK: url('../assets/pieces/papercut/bK.svg'); --bQ: url('../assets/pieces/papercut/bQ.svg'); --bR: url('../assets/pieces/papercut/bR.svg'); --bB: url('../assets/pieces/papercut/bB.svg'); --bN: url('../assets/pieces/papercut/bN.svg'); --bP: url('../assets/pieces/papercut/bP.svg');
+}
+
+.wK, piece.king.white { background-image: var(--wK); }
+.wQ, piece.queen.white { background-image: var(--wQ); }
+.wR, piece.rook.white { background-image: var(--wR); }
+.wB, piece.bishop.white { background-image: var(--wB); }
+.wN, piece.knight.white { background-image: var(--wN); }
+.wP, piece.pawn.white { background-image: var(--wP); }
+.bK, piece.king.black { background-image: var(--bK); }
+.bQ, piece.queen.black { background-image: var(--bQ); }
+.bR, piece.rook.black { background-image: var(--bR); }
+.bB, piece.bishop.black { background-image: var(--bB); }
+.bN, piece.knight.black { background-image: var(--bN); }
+.bP, piece.pawn.black { background-image: var(--bP); }

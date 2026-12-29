@@ -1,0 +1,1 @@
+{ "extends": "astro/tsconfigs/strict", "exclude": ["dist", "public", "test"], "compilerOptions": { "allowImportingTsExtensions": true, "noEmit": true } }

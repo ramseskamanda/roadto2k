@@ -1,0 +1,61 @@
+---
+// Board settings. Each input is named after its setting; its value lands in localStorage and in a
+// data-* attribute on <html>, which board.css and board.ts read.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const pieces = [['rounded', 'Rounded'], ['classic', 'Classic'], ['merida', 'Merida'], ['celtic', 'Celtic'], ['modern', 'Modern'], ['papercut', 'Papercut']];
+const squares = [['green', 'Green'], ['brown', 'Brown'], ['blue', 'Blue'], ['purple', 'Purple'], ['grey', 'Grey']];
+const switches: [name: string, label: string, on: boolean][] = [
+  ['dests', 'Show legal moves', true], ['last', 'Highlight the last move', true], ['coords', 'Show coordinates', true],
+  ['motion', 'Animate moves', true], ['flip', 'Flip the board', false],
+];
+---
+<dialog id="settings" class="settings" aria-labelledby="settings-title">
+  <form method="dialog">
+    <div class="row head"><h2 id="settings-title">Board settings</h2><button class="btn main">Done</button></div>
+    <fieldset class="tiles">
+      <legend>Pieces</legend>
+      {pieces.map(([v, label], i) => (
+        <label><input type="radio" name="board.pieces" value={v} checked={i === 0} />
+          <span data-pieces={v}><span class="two"><i class="wN"></i><i class="bQ"></i></span>{label}</span></label>
+      ))}
+    </fieldset>
+    <fieldset class="tiles squares">
+      <legend>Board</legend>
+      {squares.map(([v, label], i) => (
+        <label><input type="radio" name="board.squares" value={v} checked={i === 0} />
+          <span data-squares={v}><span class="two"><i></i><i></i></span>{label}</span></label>
+      ))}
+    </fieldset>
+    <div class="switches">
+      {switches.map(([name, label, on]) => <label>{label}<input type="checkbox" role="switch" name={`board.${name}`} checked={on} /></label>)}
+    </div>
+    <div class="row foot"><button type="button" class="link" id="settings-reset">Back to defaults</button><a class="muted" href={`${base}piece-licences.txt`} target="_blank" rel="noopener">Piece set credits</a></div>
+  </form>
+</dialog>
+<script>
+  import { saveSetting, setting, update } from '../lib/store.ts';
+  import { $ } from '../lib/ui.ts';
+
+  const dialog = $<HTMLDialogElement>('#settings');
+  const inputs = [...dialog.querySelectorAll<HTMLInputElement>('input')];
+  const names = [...new Set(inputs.map((i) => i.name))];
+  const data = document.documentElement.dataset;
+
+  /** Brings the page in line with what is stored. */
+  function apply() {
+    for (const n of names) {
+      const v = setting(n, '');
+      if (v) data[n.slice(6)] = v; else delete data[n.slice(6)];
+      for (const i of inputs) if (i.name === n) i.checked = !v ? i.defaultChecked : i.type === 'radio' ? i.value === v : v === 'on';
+    }
+    document.dispatchEvent(new Event('boardsettings'));
+  }
+  for (const i of inputs) i.addEventListener('change', () => { saveSetting(i.name, i.type === 'radio' ? i.value : i.checked ? 'on' : 'off'); apply(); });
+  $('#settings-reset').addEventListener('click', () => { update((d) => { for (const n of names) delete d.settings[n]; }); apply(); });
+  $('#settings-open').addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  // The quizzes listen for number and arrow keys on the page behind.
+  dialog.addEventListener('keydown', (e) => e.stopPropagation());
+  addEventListener('pageshow', (e) => { if (e.persisted) apply(); });
+  apply();
+</script>

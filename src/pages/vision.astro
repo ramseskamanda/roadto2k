@@ -1,0 +1,109 @@
+---
+import Base from '../layouts/Base.astro';
+import Segment from '../components/Segment.astro';
+---
+<Base title="Vision">
+  <main class="trainer vision">
+    <div>
+      <div class="call">
+        <span class="score" id="score">0</span>
+        <strong id="target" aria-live="assertive">Ready?</strong>
+        <span class="clock" id="clock">60</span>
+      </div>
+      <div class="board-wrap"><div class="board"></div></div>
+    </div>
+    <section class="side">
+      <div class="stack">
+        <h1>Read it, play it</h1>
+        <p class="muted">A move appears above the board. Play it as fast as you can.</p>
+      </div>
+      <Segment name="vision.time" legend="Round length" value="60" options={[['30', '30 s'], ['60', '60 s'], ['0', 'No clock']]} />
+      <Segment name="vision.side" legend="Board side" value="mover" options={[['mover', 'Side to move'], ['white', 'White'], ['black', 'Black']]} />
+      <button class="btn main" id="go">Start</button>
+      <div id="result" class="card" hidden aria-live="polite"></div>
+    </section>
+  </main>
+</Base>
+<script>
+  import { Chess, type Move } from 'chess.js';
+  import { Board, arrow, turn, type Color, type UserMove } from '../lib/board.ts';
+  import { best, sample } from '../lib/store.ts';
+  import { $, h, segment } from '../lib/ui.ts';
+  import data from '../data/mates.json';
+
+  // Starting points are middlegames from real games. From there any legal move may be asked for.
+  const fens = data.positions.filter((p) => 'id' in p).map((p) => p.fen);
+  let chess = new Chess(), target: Move | null = null, running = false, busy = false;
+  let hits = 0, misses = 0, shownAt = 0, ends = 0, tick = 0;
+  const times: number[] = [];
+
+  const board = new Board($('.board-wrap'), answer);
+  const time = segment('vision.time', () => { if (!running) idle(); });
+  const side = segment('vision.side', () => { if (running) deal(); });
+
+  function deal() {
+    chess = new Chess(sample(fens));
+    const all = chess.moves({ verbose: true });
+    const kinds = [...new Set(all.map((m) => m.piece))];
+    const piece = sample(kinds);
+    target = sample(all.filter((m) => m.piece === piece));
+    const view = side() === 'mover' ? turn(chess) : (side() as Color);
+    board.show(chess, { orientation: view, interactive: true, lastMove: null });
+    $('#target').textContent = target.san;
+    shownAt = performance.now();
+    busy = false;
+  }
+
+  function answer(m: UserMove) {
+    if (!running || busy || !target) return;
+    busy = true;
+    const ok = m.from === target.from && m.to === target.to && (m.promotion ?? '') === (target.promotion ?? '');
+    if (ok) { hits++; times.push(performance.now() - shownAt); $('#score').textContent = String(hits); board.flash('right'); setTimeout(() => running && deal(), 160); }
+    else {
+      misses++;
+      board.flash('wrong');
+      board.show(chess, { interactive: false, lastMove: null, shapes: [arrow(target.from, target.to)] });
+      setTimeout(() => running && deal(), 900);
+    }
+  }
+
+  function idle() {
+    clearInterval(tick);
+    $('#clock').textContent = time() === '0' ? '' : time();
+  }
+  function start() {
+    running = true; hits = 0; misses = 0; times.length = 0;
+    $('#score').textContent = '0';
+    $('#result').hidden = true;
+    $('#go').textContent = 'Stop';
+    idle();
+    ends = performance.now() + +time() * 1000;
+    if (time() !== '0') tick = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((ends - performance.now()) / 1000));
+      $('#clock').textContent = String(left);
+      if (!left) stop();
+    }, 100);
+    deal();
+  }
+  function stop() {
+    if (!running) return;
+    running = false;
+    idle();
+    board.show(chess, { interactive: false, lastMove: null });
+    $('#target').textContent = 'Time';
+    $('#go').textContent = 'Go again';
+    const total = hits + misses;
+    if (time() === '0') $('#target').textContent = 'Done';
+    if (!total) return;
+    const avg = times.length ? (times.reduce((a, b) => a + b, 0) / times.length / 1000).toFixed(1) : null;
+    const b = time() === '0' ? null : best(`vision.${time()}`, hits);
+    $('#result').replaceChildren(
+      h('h2', {}, `${hits} ${hits === 1 ? 'move' : 'moves'} found`),
+      h('p', {}, `${misses} missed${avg ? `, ${avg} seconds each on average` : ''}.`),
+      h('p', { class: 'muted' }, b ? (b.isNew ? 'A new best for this round length.' : `Your best is ${b.best}.`) : ''));
+    $('#result').hidden = false;
+  }
+  $('#go').addEventListener('click', () => (running ? stop() : start()));
+  board.show(new Chess(), { orientation: 'white', lastMove: null });
+  idle();
+</script>

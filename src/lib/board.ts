@@ -1,0 +1,134 @@
+import { Chessground } from '@lichess-org/chessground';
+import type { Api } from '@lichess-org/chessground/api';
+import type { DrawShape } from '@lichess-org/chessground/draw';
+import type { Key } from '@lichess-org/chessground/types';
+import { Chess } from 'chess.js';
+import { chessComMarks } from './arrows.ts';
+
+export type Color = 'white' | 'black';
+export interface UserMove { from: string; to: string; promotion?: string }
+export interface ShowOptions {
+  orientation?: Color;
+  lastMove?: string[] | null;
+  interactive?: boolean;
+  shapes?: DrawShape[];
+}
+
+export const turn = (c: Chess): Color => (c.turn() === 'w' ? 'white' : 'black');
+export const arrow = (from: string, to: string, brush = 'green'): DrawShape => ({ orig: from as Key, dest: to as Key, brush });
+
+export class Board {
+  private cg: Api;
+  private chess = new Chess();
+  private last: ShowOptions = {};
+  private timer = 0;
+  private side: Color = 'white';
+
+  constructor(private wrap: HTMLElement, private onMove?: (m: UserMove) => void) {
+    const el = wrap.querySelector<HTMLElement>('.board')!;
+    chessComMarks(el);
+    this.cg = Chessground(el, {
+      coordinates: true,
+      ranksPosition: 'left',
+      ...this.chosen(),
+      movable: { free: false, color: undefined, showDests: true, events: { after: (a, b) => this.after(a, b) } },
+      premovable: { enabled: false },
+      draggable: { showGhost: true },
+      drawable: {
+        brushes: {
+          green: { key: 'g', color: '#ffb933', opacity: 1, lineWidth: 11 },
+          red: { key: 'r', color: '#d3473a', opacity: 1, lineWidth: 11 },
+          blue: { key: 'b', color: '#3a7bd3', opacity: 1, lineWidth: 11 },
+          yellow: { key: 'y', color: '#e6d92f', opacity: 1, lineWidth: 11 },
+        },
+      },
+    });
+    document.addEventListener('boardsettings', () => this.cg.set(this.chosen()));
+  }
+
+  /** The parts of the settings popup that CSS can't do. */
+  private chosen() {
+    const { flip, motion } = document.documentElement.dataset;
+    const still = motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const orientation: Color = (this.side === 'white') === (flip !== 'on') ? 'white' : 'black';
+    return { orientation, animation: { enabled: !still, duration: still ? 0 : 180 } };
+  }
+
+  show(chess: Chess, o: ShowOptions = {}) {
+    this.closePromotion();
+    this.chess = chess;
+    this.last = o;
+    const dests = new Map<Key, Key[]>();
+    if (o.interactive) for (const m of chess.moves({ verbose: true })) dests.set(m.from as Key, [...(dests.get(m.from as Key) ?? []), m.to as Key]);
+    const color = turn(chess);
+    this.side = o.orientation ?? this.side;
+    if (o.lastMove === undefined) {
+      const h = chess.history({ verbose: true }).at(-1);
+      o.lastMove = h ? [h.from, h.to] : null;
+    }
+    this.cg.set({
+      fen: chess.fen(),
+      orientation: this.chosen().orientation,
+      turnColor: color,
+      check: chess.inCheck() ? color : false,
+      lastMove: (o.lastMove ?? []) as Key[],
+      movable: { color: o.interactive ? color : undefined, dests },
+    });
+    this.cg.setShapes([]);
+    this.cg.setAutoShapes(o.shapes ?? []);
+  }
+
+  shapes(s: DrawShape[]) { this.cg.setAutoShapes(s); }
+
+  flash(kind: 'right' | 'wrong') {
+    this.wrap.classList.remove('right', 'wrong');
+    void this.wrap.offsetWidth;
+    this.wrap.classList.add(kind);
+  }
+
+  /** Plays moves one by one on the shown position. Resolves false if something else took over the board. */
+  async play(chess: Chess, moves: (string | UserMove)[], delay = 650): Promise<boolean> {
+    const id = ++this.timer;
+    for (const m of moves) {
+      await new Promise((r) => setTimeout(r, delay));
+      if (id !== this.timer) return false;
+      chess.move(m);
+      this.show(chess);
+    }
+    return true;
+  }
+  stop() { this.timer++; }
+
+  private after(from: Key, to: Key) {
+    const p = this.chess.get(from as never);
+    if (p?.type === 'p' && (to[1] === '8' || to[1] === '1')) this.askPromotion(from, to, p.color);
+    else this.onMove?.({ from, to });
+  }
+
+  private askPromotion(from: Key, to: Key, color: string) {
+    const o = this.cg.state.orientation;
+    const file = 'abcdefgh'.indexOf(to[0]);
+    const box = document.createElement('div');
+    const top = (to[1] === '8') === (o === 'white');
+    box.className = 'promo';
+    box.style.cssText = `left:${(o === 'white' ? file : 7 - file) * 12.5}%;${top ? 'top:0;flex-direction:column' : 'bottom:0;flex-direction:column-reverse'}`;
+    for (const [k, name] of [['q', 'queen'], ['n', 'knight'], ['r', 'rook'], ['b', 'bishop']]) {
+      const b = document.createElement('button');
+      b.className = color + k.toUpperCase();
+      b.setAttribute('aria-label', `Promote to ${name}`);
+      b.onclick = () => { this.closePromotion(); this.onMove?.({ from, to, promotion: k }); };
+      box.append(b);
+    }
+    this.wrap.append(box);
+    box.querySelector('button')!.focus();
+    const cancel = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key !== 'Escape' : box.contains(e.target as Node)) return;
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+      if (box.isConnected) this.show(this.chess, this.last);
+    };
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+  }
+  private closePromotion() { this.wrap.querySelector('.promo')?.remove(); }
+}

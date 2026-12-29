@@ -1,0 +1,62 @@
+// Turns the CC0 lichess-org/chess-openings TSVs plus our own notes in src/content
+// into src/data/openings.json. Every line is replayed, so an illegal move or a missing family fails the build.
+import fs from 'node:fs';
+import { Chess } from 'chess.js';
+
+const root = new URL('..', import.meta.url);
+const read = (p) => fs.readFileSync(new URL(p, root), 'utf8');
+const epd = (c) => c.fen().split(' ').slice(0, 4).join(' ');
+const errors = [];
+
+const lines = [];
+for (const f of 'abcde') {
+  for (const row of read(`data-src/${f}.tsv`).trim().split('\n').slice(1)) {
+    const [eco, name, pgn] = row.split('\t');
+    const c = new Chess();
+    c.loadPgn(pgn);
+    lines.push([name, eco, c.history().join(' ')]);
+  }
+}
+const names = new Set(lines.map((l) => l[0]));
+const families = new Set([...names].map((n) => n.split(':')[0]));
+
+const ideas = {};
+const essentials = [];
+for (const raw of read('src/content/openings.txt').split('\n')) {
+  if (!raw.trim() || raw.startsWith('#')) continue;
+  const star = raw.startsWith('* ');
+  const [name, tags, idea, white, black] = raw.replace(/^\* /, '').split('|').map((s) => s.trim());
+  if (!black) errors.push(`Incomplete line: ${raw.slice(0, 60)}`);
+  if (ideas[name]) errors.push(`Duplicate: ${name}`);
+  ideas[name] = { tags: tags.split(',').map((t) => t.trim()), idea, white, black };
+  if (star) names.has(name) ? essentials.push(name) : errors.push(`Essential not in the opening list: ${name}`);
+}
+for (const f of families) if (!ideas[f]) errors.push(`Family without an idea: ${f}`);
+const unused = Object.keys(ideas).filter((n) => !names.has(n) && !families.has(n));
+
+const notes = {};
+let path = [];
+for (const [i, raw] of read('src/content/moves.txt').split('\n').entries()) {
+  if (!raw.trim() || raw.startsWith('#')) continue;
+  const [, ply, san, why] = raw.match(/^(\d+) (\S+) \| (.+)$/) ?? [];
+  if (!why) { errors.push(`moves.txt:${i + 1} can't be read: ${raw}`); continue; }
+  path = [...path.slice(0, ply - 1), san];
+  if (path.length !== +ply) { errors.push(`moves.txt:${i + 1} skips a ply: ${raw}`); continue; }
+  const c = new Chess();
+  try { for (const m of path) c.move(m); } catch { errors.push(`moves.txt:${i + 1} illegal: ${path.join(' ')}`); continue; }
+  const key = `${epd(c)} ${san}`;
+  notes[key] ??= why;
+}
+
+if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
+fs.writeFileSync(new URL('src/data/openings.json', root), JSON.stringify({ lines, ideas, essentials, notes }));
+
+let covered = 0, total = 0;
+for (const name of essentials) {
+  const l = lines.filter((x) => x[0] === name).sort((a, b) => a[2].length - b[2].length)[0];
+  const c = new Chess();
+  for (const m of l[2].split(' ')) { c.move(m); total++; if (notes[`${epd(c)} ${m}`]) covered++; else console.log('  no note:', name, '→', c.history().join(' ')); }
+}
+console.log(`${lines.length} lines, ${names.size} names, ${families.size} families, ${Object.keys(ideas).length} idea cards, ${Object.keys(notes).length} move notes`);
+console.log(`Essentials: ${essentials.length}; ${covered}/${total} of their moves have a written reason`);
+if (unused.length) console.log('Idea cards matching nothing:', unused.join(', '));

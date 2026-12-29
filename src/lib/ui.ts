@@ -1,0 +1,82 @@
+import type { Result } from './match.ts';
+import { saveSetting, setting } from './store.ts';
+
+export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
+export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v as EventListener);
+    else if (k === 'class') el.className = v as string;
+    else if (v !== undefined && v !== false) el.setAttribute(k, v === true ? '' : String(v));
+  }
+  el.append(...kids);
+  return el;
+}
+
+/** A remembered segmented control. Returns a getter for the current value. */
+export function segment(name: string, onChange: (v: string) => void): () => string {
+  const el = $(`[data-setting="${name}"]`);
+  const radios = [...el.querySelectorAll<HTMLInputElement>('input')];
+  const saved = setting(name, '');
+  for (const r of radios) {
+    if (r.value === saved) r.checked = true;
+    r.addEventListener('change', () => { saveSetting(name, r.value); onChange(r.value); });
+  }
+  return () => radios.find((r) => r.checked)!.value;
+}
+
+/** Four buttons, also on keys 1–4. */
+export function askChoices(box: HTMLElement, options: string[], answer: string, done: (ok: boolean) => void) {
+  const wrap = h('div', { class: 'choices' });
+  const choose = (picked: string) => {
+    document.removeEventListener('keydown', keys);
+    for (const b of wrap.querySelectorAll('button')) {
+      b.disabled = true;
+      if (b.value === answer) b.classList.add('right');
+      else if (b.value === picked) b.classList.add('wrong');
+    }
+    done(picked === answer);
+  };
+  const keys = (e: KeyboardEvent) => {
+    if (!wrap.isConnected) return document.removeEventListener('keydown', keys);
+    const o = options[+e.key - 1];
+    if (o && !(e.target instanceof HTMLInputElement && e.target.type !== 'radio')) choose(o);
+  };
+  options.forEach((o, i) => wrap.append(h('button', { class: 'btn', value: o, 'data-key': i + 1, onclick: () => choose(o) }, o)));
+  document.addEventListener('keydown', keys);
+  box.replaceChildren(wrap);
+}
+
+/** Open answer. Accepts the moment you've typed enough, the way Sporcle does. */
+export function askTyped(box: HTMLElement, label: string, grade: (text: string) => Result, hint: (r: Result) => string, done: (ok: boolean) => void) {
+  const input = h('input', { class: 'field', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': label, placeholder: label, enterkeyhint: 'done' });
+  const say = h('p', { class: 'say muted', role: 'status' });
+  let over = false;
+  const finish = (ok: boolean) => { if (over) return; over = true; input.disabled = true; form.replaceChildren(input); done(ok); };
+  const form = h('form', { class: 'stack', onsubmit: (e: Event) => {
+    e.preventDefault();
+    const r = grade(input.value);
+    if (r.grade === 'right') return finish(true);
+    if (!input.value.trim()) return;
+    say.textContent = hint(r);
+    say.className = r.grade === 'close' ? 'say' : 'say bad';
+    input.select();
+  } }, input, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, 'Check'), h('button', { class: 'link', type: 'button', onclick: () => finish(false) }, 'Show answer')), say);
+  input.addEventListener('input', () => { if (grade(input.value).grade === 'right') finish(true); });
+  box.replaceChildren(form);
+  if (matchMedia('(hover: hover)').matches) input.focus();
+}
+
+export class Tally {
+  private right = 0; private total = 0; private streak = 0;
+  constructor(private el: HTMLElement) { this.draw(); }
+  add(ok: boolean) { this.total++; if (ok) { this.right++; this.streak++; } else this.streak = 0; this.draw(); }
+  private draw() {
+    this.el.replaceChildren(
+      h('span', {}, this.total ? `${this.right} of ${this.total} right` : 'New session'),
+      h('span', {}, this.streak > 1 ? `${this.streak} in a row` : ''),
+    );
+  }
+}

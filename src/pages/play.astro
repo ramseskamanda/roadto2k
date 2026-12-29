@@ -1,0 +1,211 @@
+---
+import Base from '../layouts/Base.astro';
+import Segment from '../components/Segment.astro';
+const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
+---
+<Base title="Play it out">
+  <main class="trainer play">
+    <div>
+      <div class="player" id="foe"></div>
+      <div class="board-wrap"><div class="board"></div></div>
+      <div class="player" id="me"></div>
+    </div>
+    <section class="side">
+      <Segment name="play.source" legend="Where the position comes from" value="master" options={[['mine', 'My games'], ['master', 'Master games']]} />
+      <label class="stack">Engine strength
+        <select class="field" id="level">
+          {levels.map((l) => <option value={l} selected={l === '1800'}>About {l}</option>)}
+          <option value="0">Full strength</option>
+        </select>
+      </label>
+      <div class="stack">
+        <h1 id="title">Play it out</h1>
+        <p id="about" class="muted" role="status">Get a position from a real game and play it to the end against Stockfish.</p>
+      </div>
+      <form id="connect" class="connect" hidden>
+        <input class="field" name="user" placeholder="Chess.com username" aria-label="Chess.com username" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button class="btn main">Connect</button>
+      </form>
+      <ol class="moves" id="moves" aria-label="Moves"></ol>
+      <div class="row" id="actions"></div>
+      <div id="end" class="card" hidden aria-live="polite"></div>
+    </section>
+  </main>
+</Base>
+<script>
+  import { Chess } from 'chess.js';
+  import { Board, arrow, turn, type Color, type UserMove } from '../lib/board.ts';
+  import { Engine } from '../lib/engine.ts';
+  import { notation } from '../lib/explain.ts';
+  import { masterGame, myGame, profile, type Game } from '../lib/sources.ts';
+  import { read, saveSetting, setting, shuffle, update } from '../lib/store.ts';
+  import { $, h, segment } from '../lib/ui.ts';
+
+  const board = new Board($('.board-wrap'), userMove);
+  const source = segment('play.source', () => ready());
+  const level = $<HTMLSelectElement>('#level');
+  level.value = setting('play.level', '1800');
+  level.onchange = () => saveSetting('play.level', level.value);
+
+  let engine: Engine | null = null;
+  let game: Game, ply = 0, me: Color = 'white', chess = new Chess(), over = true, round = 0;
+  interface Slip { fen: string; played: string; best: string; loss: number; n: number }
+  let slips: Slip[] = [];
+  let before: Promise<{ best: string; cp: number }> | null = null;
+  const clamp = (cp: number) => Math.max(-1000, Math.min(1000, cp));
+  const mine = (cp: number) => (me === 'white' ? 1 : -1) * clamp(cp);
+  const uci = (u: string) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  const newBtn = () => h('button', { class: 'btn main', onclick: load }, 'New position');
+  const say = (title: string, about: string) => { $('#title').textContent = title; $('#about').textContent = about; };
+
+  function ready() {
+    round++; over = true;
+    board.show(new Chess(), { orientation: 'white', lastMove: null });
+    $('#foe').textContent = $('#me').textContent = '';
+    $('#moves').replaceChildren();
+    $('#end').hidden = true;
+    const needUser = source() === 'mine' && !read().user;
+    $('#connect').hidden = !needUser;
+    if (needUser) { say('Connect Chess.com', 'Your username is enough. Games on Chess.com are public, so there is nothing to sign in to.'); $('#actions').replaceChildren(); return; }
+    say('Play it out', source() === 'mine' ? `Get a position from one of ${read().user}'s games in the last 30 days and play it to the end.` : 'Get a position from a master game and play it to the end.');
+    $('#actions').replaceChildren(newBtn(), ...(source() === 'mine' ? [h('button', { class: 'link', onclick: () => { update((d) => { delete d.user; delete d.start; }); ready(); } }, 'Change account')] : []));
+  }
+
+  $<HTMLFormElement>('#connect').onsubmit = async (e) => {
+    e.preventDefault();
+    const field = $<HTMLInputElement>('#connect input');
+    say('Connect Chess.com', 'Looking you up…');
+    try {
+      const p = await profile(field.value);
+      update((d) => { d.user = p.username; d.start ??= p.rapid ?? p.blitz ?? p.bullet; });
+      ready();
+      load();
+    } catch (err) { say('Connect Chess.com', (err as Error).message); field.select(); }
+  };
+
+  async function load() {
+    const id = ++round;
+    over = true;
+    $('#end').hidden = true;
+    $('#moves').replaceChildren();
+    $('#actions').replaceChildren();
+    say('Finding a position…', source() === 'mine' ? 'Looking through your last 30 days.' : 'Looking through the masters database.');
+    try {
+      engine ??= new Engine();
+      if (source() === 'mine') game = await myGame(read().user!);
+      else {
+        const { lines } = (await import('../data/openings.json')).default as unknown as { lines: [string, string, string][] };
+        game = await masterGame(lines.filter(([n, , s]) => !n.includes(',') && s.split(' ').length >= 4).map((l) => l[2]));
+      }
+      if (id !== round) return;
+      await choosePosition(id);
+    } catch (err) {
+      if (id !== round) return;
+      say("That didn't work", (err as Error).message);
+      $('#actions').replaceChildren(h('button', { class: 'btn main', onclick: load }, 'Try again'));
+    }
+  }
+
+  /** A random moment that is still a fight: the engine puts it within about a pawn. */
+  async function choosePosition(id: number) {
+    const fens = [new Chess().fen()];
+    const c = new Chess();
+    for (const s of game.sans) { c.move(s); fens.push(c.fen()); }
+    const hi = Math.min(game.sans.length - 6, 80);
+    const spots = shuffle(fens.map((_, i) => i).filter((i) => i >= 16 && i <= hi && (!game.you || (i % 2 === 0) === (game.you === 'white')))).slice(0, 10);
+    let pick = spots[0], score = Infinity;
+    for (const i of spots) {
+      const { cp } = await engine!.search(fens[i], { ms: 100 });
+      if (id !== round) return;
+      if (Math.abs(cp) < score) { score = Math.abs(cp); pick = i; }
+      if (score <= 100) break;
+    }
+    ply = pick;
+    begin();
+  }
+
+  function begin() {
+    round++;
+    chess = new Chess();
+    for (const s of game.sans.slice(0, ply)) chess.move(s);
+    me = turn(chess);
+    over = false;
+    slips = [];
+    $('#end').hidden = true;
+    const foe = me === 'white' ? 'black' : 'white';
+    $('#foe').replaceChildren(h('b', {}, `Stockfish, ${level.value === '0' ? 'full strength' : `about ${level.value}`}`), h('span', {}, `in place of ${game[foe]}`));
+    $('#me').replaceChildren(h('b', {}, 'You'), h('span', {}, game.you ? 'your own game' : `in place of ${game[me]}`));
+    say(`You're ${me === 'white' ? 'White' : 'Black'}, move ${Math.floor(ply / 2) + 1}`, `${game.about}. Your move.`);
+    const resign = h('button', { class: 'btn', onclick: () => { if (resign.dataset.sure) finish('You resigned', 'loss'); else { resign.dataset.sure = '1'; resign.textContent = 'Really resign?'; } } }, 'Resign');
+    $('#actions').replaceChildren(resign, h('button', { class: 'btn', onclick: begin }, 'Restart'), h('button', { class: 'link', onclick: load }, 'New position'));
+    draw();
+    think();
+  }
+
+  const think = () => { before = engine!.search(chess.fen(), { ms: 250 }); before.catch(() => {}); };
+
+  function draw() {
+    board.show(chess, { orientation: me, interactive: !over && turn(chess) === me });
+    const sans = chess.history().slice(ply);
+    $('#moves').replaceChildren(...sans.map((s, i) => {
+      const p = ply + i;
+      return h('li', {}, p % 2 === 0 || i === 0 ? h('i', {}, `${Math.floor(p / 2) + 1}${p % 2 ? '…' : '.'}`) : '', h('button', { disabled: true, 'aria-current': i === sans.length - 1 ? 'step' : undefined }, s));
+    }));
+    $('#moves').scrollTop = 1e6;
+  }
+
+  async function userMove(m: UserMove) {
+    if (over) return;
+    const id = round;
+    const fen = chess.fen();
+    const n = chess.moveNumber();
+    const played = chess.move(m).san;
+    draw();
+    if (ended()) return;
+    try {
+      const was = await before!;
+      const now = await engine!.search(chess.fen(), { ms: 200 });
+      if (id !== round) return;
+      slips.push({ fen, played, best: was.best, loss: mine(was.cp) - mine(now.cp), n });
+      const elo = +level.value;
+      const reply = await engine!.search(chess.fen(), { ms: 350, elo: elo || undefined });
+      if (id !== round || over) return;
+      chess.move(uci(reply.best));
+      draw();
+      if (!ended()) think();
+    } catch (err) { if (id === round) say('The engine stopped', (err as Error).message); }
+  }
+
+  function ended(): boolean {
+    if (chess.isCheckmate()) { turn(chess) === me ? finish('Checkmated', 'loss') : finish('Checkmate, you won', 'win'); return true; }
+    if (!chess.isDraw() && !chess.isThreefoldRepetition()) return false;
+    finish(chess.isStalemate() ? 'Draw by stalemate' : chess.isThreefoldRepetition() ? 'Draw by repetition' : chess.isInsufficientMaterial() ? 'Draw, not enough material' : 'Draw by the fifty-move rule', 'draw');
+    return true;
+  }
+
+  function finish(title: string, kind: 'win' | 'loss' | 'draw') {
+    if (over) return;
+    over = true;
+    round++;
+    draw();
+    update((d) => { d.best[`play.${kind}`] = (d.best[`play.${kind}`] ?? 0) + 1; });
+    const real = game.result === '½–½' ? 'was a draw' : `was won by ${game.result === '1–0' ? 'White' : 'Black'}`;
+    say(title, `${game.about}. The real game ${real}.`);
+    const worst = [...slips].sort((a, b) => b.loss - a.loss)[0];
+    const kids: (Node | string)[] = [];
+    if (worst && worst.loss >= 80) {
+      const best = new Chess(worst.fen).move(uci(worst.best));
+      const number = `${worst.n}${me === 'white' ? '.' : '...'}`;
+      kids.push(h('h2', {}, 'Your biggest slip'),
+        h('p', {}, `${number}${worst.played} cost about ${(worst.loss / 100).toFixed(1)} pawns. ${number}${best.san} was better.`),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => board.show(new Chess(worst.fen), { orientation: me, lastMove: null, shapes: [arrow(best.from, best.to)] }) }, 'Show me')));
+    } else if (slips.length) kids.push(h('p', {}, 'No single move cost you more than a pawn. Solid.'));
+    kids.push(h('h2', {}, 'What was played'),
+      h('p', {}, `${notation(game.sans.slice(ply, ply + 6), ply)} …`),
+      h('p', { class: 'muted' }, `${game.white} against ${game.black}, `, h('span', { class: 'nowrap' }, `${game.result}.`), ' ', h('a', { href: game.url, target: '_blank', rel: 'noopener' }, 'Open the game')));
+    $('#end').replaceChildren(...kids);
+    $('#end').hidden = false;
+    $('#actions').replaceChildren(newBtn(), h('button', { class: 'btn', onclick: begin }, 'Try this one again'));
+  }
+  ready();
+</script>
