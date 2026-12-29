@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Chess } from 'chess.js';
 import { plan } from '../src/lib/daily.ts';
-import { LENGTH, addDays, dayDate, dayKey, isDone, score, streak, type Days } from '../src/lib/days.ts';
+import { LENGTH, addDays, dayDate, dayKey, isDone, longest, score, streak, type Days } from '../src/lib/days.ts';
 
 const all = Array(LENGTH).fill(true);
 
@@ -42,4 +42,12 @@ test('a streak counts finished days, and today only once it is done', () => {
   expect(streak({ ...days, '2027-01-03': all }, '2027-01-03')).toBe(3);
   expect(streak(days, '2027-01-04')).toBe(0);
   expect(streak({}, '2027-01-04')).toBe(0);
+});
+
+test('the longest streak is remembered after it ends', () => {
+  expect(longest({})).toBe(0);
+  const days: Days = { '2027-01-02': all, '2027-01-01': all, '2026-12-31': all, '2027-01-05': all, '2027-01-06': [true], '2027-01-07': all };
+  expect(longest(days)).toBe(3);
+  expect(streak(days, '2027-01-07')).toBe(1);
+  expect(longest({ '2027-01-06': [true] })).toBe(0);
 });

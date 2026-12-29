@@ -25,7 +25,7 @@ import Segment from '../components/Segment.astro';
   import { reset, type Done, type Stage } from '../lib/exercises.ts';
   import { notation, steps } from '../lib/explain.ts';
   import { nameOpening, playOpening } from '../lib/opening-exercises.ts';
-  import { byName, essentials, ideaFor, names, notes, scopes } from '../lib/openings.ts';
+  import { branches, byName, essentials, ideaFor, mainLines, names, notes, scopes, type Branch } from '../lib/openings.ts';
   import { pick, sample } from '../lib/store.ts';
   import { $, Tally, h, nextButton, segment } from '../lib/ui.ts';
 
@@ -90,10 +90,11 @@ import Segment from '../components/Segment.astro';
     $('#answer').replaceChildren(search, list);
   }
 
-  function study(name: string) {
+  /** An opening, or with `line` one of its longer main lines. `trail` is how you got there. */
+  function study(name: string, trail: string[] = [], line?: string[]) {
     reset(stage);
     $('#scope').hidden = $('#side').hidden = $('#tally').hidden = true;
-    const sans = byName.get(name)![0];
+    const sans = line ?? byName.get(name)![0];
     const st = steps(sans, notes);
     let at = 0;
     const why = h('p', { class: 'why', 'aria-live': 'polite' });
@@ -105,18 +106,31 @@ import Segment from '../components/Segment.astro';
       at = Math.max(0, Math.min(st.length, n));
       const s = st[at - 1];
       board.show(new Chess(s?.fen), { orientation: 'white', lastMove: s ? [s.from, s.to] : null });
-      why.replaceChildren(...(s ? [h('b', {}, notation([s.san], at - 1)), s.why] : [`${st.length} moves to the starting position of this opening.`]));
+      why.replaceChildren(...(s ? [h('b', {}, notation([s.san], at - 1)), s.why] : [line ? `A main line from master games, ${Math.ceil(st.length / 2)} moves each. Step through it to see why each one is played.` : `${st.length} ${st.length === 1 ? 'move' : 'moves'} to the starting position of this opening.`]));
       list.querySelectorAll('button').forEach((b, i) => (i === at - 1 ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
       prev.disabled = at === 0;
       fwd.disabled = at === st.length;
     };
-    document.onkeydown = (e) => { if (e.target instanceof HTMLInputElement) return; if (e.key === 'ArrowRight') go(at + 1); if (e.key === 'ArrowLeft') go(at - 1); };
+    board.onStep = (by) => go(at + by);
     $('#question').textContent = name;
-    $('#sub').textContent = '';
+    $('#sub').textContent = line ? 'Main line' : '';
     $('#answer').replaceChildren(why, h('div', { class: 'row' }, prev, fwd), list);
-    $('#reveal').replaceChildren(...ideaCard(name), h('div', { class: 'row' }, h('button', { class: 'link', onclick: start }, mode() === 'learn' ? 'All openings' : 'Back to the quiz')));
+    const here = line ? [] : [...trail, name];
+    const choices = (title: string, all: Branch[], open: (b: Branch) => void, label: (b: Branch) => string) => (all.length ? [h('h2', {}, title),
+      h('ul', { class: 'pick' }, ...all.map((b) => h('li', {}, h('button', { onclick: () => open(b) }, label(b), h('small', {}, notation(b.sans))))))] : []);
+    // Inside a family, its name needs no repeating.
+    const short = (b: Branch) => (b.name.startsWith(`${name}: `) || b.name.startsWith(`${name}, `) ? b.name.slice(name.length + 2) : b.name);
+    $('#reveal').replaceChildren(...ideaCard(name),
+      ...(line ? [] : [
+        ...choices('Main lines, move by move', mainLines(name), (b) => study(b.name, here, b.sans), short),
+        ...choices('Where it goes next', branches(name), (b) => study(b.name, here), short)]),
+      h('div', { class: 'row' },
+        trail.length ? h('button', { class: 'link', onclick: () => study(trail.at(-1)!, trail.slice(0, -1)) }, `Back to ${trail.at(-1)}`) : '',
+        h('button', { class: 'link', onclick: start }, mode() === 'learn' ? 'All openings' : 'Back to the quiz')));
     $('#reveal').hidden = false;
     go(0);
+    // The lists can be far down the page. Bring the board back into view.
+    scrollTo({ top: 0 });
   }
 
   const wanted = new URLSearchParams(location.search).get('learn');

@@ -4,13 +4,15 @@ A personal chess trainer for reaching 2000 on Chess.com in 2027. It is a static 
 
 | Trainer | What it does |
 | --- | --- |
-| Daily challenge | Ten exercises a day: four moves to find, three mates and three openings. A calendar and streak show the days you've done. |
+| Daily challenge | Ten exercises a day: four moves to find, three mates and three openings. A calendar, your streak and your longest streak show the days you've done. |
 | Checkmates | 30 named mates. Learn: see how each one traps the king. Easy: four choices. Normal: type the name. Hard: name it from two or more moves away. |
-| Openings | 3,177 names. Learn: step through with a reason for every move. Easy, Normal, and Hard, where you play the line. |
+| Openings | 3,177 names. Learn: step through with a reason for every move, then on to the lines that follow. Easy, Normal, and Hard, where you play the line. |
 | Vision | See a move in notation, play it, repeat against the clock. The board has no coordinates unless you switch them on in Settings. |
-| Play it out | Take over a position from your last 30 days on Chess.com, or from a master game, and finish it against Stockfish. |
+| Play it out | Take over a position from your last 30 days on Chess.com, or from a master game, see the moves that led to it, and finish it against Stockfish. |
 
-Settings, in the header of every page, changes the pieces, board colours, legal-move dots, last-move highlight, coordinates, animation, which way round the board is, and whether quizzes move on by themselves.
+Settings, in the header of every page, changes the pieces, board colours, legal-move dots, last-move highlight, coordinates, animation, which way round the board is, and whether quizzes move on by themselves. It can also save your progress to a file and load it back, on this computer or another one.
+
+← and → step back and forth through the moves on any board.
 
 ## Run it
 
@@ -21,11 +23,12 @@ bun install
 bun run dev
 ```
 
-`bun test` checks the answer matching, the daily challenge and the mate explanations, and has Stockfish confirm the hand-made mates. `bun run data` rebuilds `src/data` after you edit anything in `src/content` or `data-src`.
+`bun test` checks the answer matching, the daily challenge, backups and the mate explanations, and has Stockfish confirm the hand-made mates and the longer opening lines. `bun run data` rebuilds `src/data` after you edit anything in `src/content` or `data-src`.
 
 ## Where to change things
 
 - `src/content/openings.txt`: the idea and both sides' plans for each opening. A `*` adds it to Essentials.
+- `src/content/lines.txt`: longer main lines for the openings you play most.
 - `src/content/moves.txt`: the reason for each move. Moves without one get a short factual description from `src/lib/explain.ts`.
 - `src/content/mates.mjs`: the mate names, accepted spellings, descriptions and hand-made positions.
 - `src/components/Settings.astro`: the settings popup. Board colours are at the top of `src/styles/board.css`, piece sets in `src/styles/pieces.css` and `src/assets/pieces`.

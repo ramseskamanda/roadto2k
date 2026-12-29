@@ -27,6 +27,7 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
         <button class="btn main">Connect</button>
       </form>
       <ol class="moves" id="moves" aria-label="Moves"></ol>
+      <p class="muted keys">← and → look back through the moves.</p>
       <div class="row" id="actions"></div>
       <div id="end" class="card" hidden aria-live="polite"></div>
     </section>
@@ -45,11 +46,20 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
   const source = segment('play.source', () => ready());
   const level = $<HTMLSelectElement>('#level');
   level.value = setting('play.level', '1800');
-  level.onchange = () => saveSetting('play.level', level.value);
+  level.onchange = () => { saveSetting('play.level', level.value); level.blur(); };
+  board.onLook = (at) => {
+    const list = $('#moves'), all = list.querySelectorAll('button');
+    all.forEach((b, i) => (i === at - 1 ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+    // Only the list scrolls, never the page, so the board stays put.
+    const box = list.getBoundingClientRect(), b = all[at - 1]?.getBoundingClientRect();
+    if (!b) list.scrollTop = 0;
+    else if (b.top < box.top) list.scrollTop -= box.top - b.top;
+    else if (b.bottom > box.bottom) list.scrollTop += b.bottom - box.bottom;
+  };
 
   let engine: Engine | null = null;
   let game: Game, ply = 0, me: Color = 'white', chess = new Chess(), over = true, round = 0;
-  interface Slip { fen: string; played: string; best: string; loss: number; n: number }
+  interface Slip { fen: string; played: string; best: string; loss: number; n: number; at: number }
   let slips: Slip[] = [];
   let before: Promise<{ best: string; cp: number }> | null = null;
   const clamp = (cp: number) => Math.max(-1000, Math.min(1000, cp));
@@ -146,10 +156,12 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
 
   function draw() {
     board.show(chess, { orientation: me, interactive: !over && turn(chess) === me });
-    const sans = chess.history().slice(ply);
-    $('#moves').replaceChildren(...sans.map((s, i) => {
-      const p = ply + i;
-      return h('li', {}, p % 2 === 0 || i === 0 ? h('i', {}, `${Math.floor(p / 2) + 1}${p % 2 ? '…' : '.'}`) : '', h('button', { disabled: true, 'aria-current': i === sans.length - 1 ? 'step' : undefined }, s));
+    // The real game up to your position is greyed out. Your own moves start on a new line.
+    const sans = chess.history();
+    $('#moves').replaceChildren(...sans.flatMap((s, i) => {
+      const li = h('li', { class: i < ply ? 'past' : '' }, i % 2 === 0 || i === ply ? h('i', {}, `${Math.floor(i / 2) + 1}${i % 2 ? '…' : '.'}`) : '',
+        h('button', { onclick: () => board.look(i + 1), 'aria-current': i === sans.length - 1 ? 'step' : undefined }, s));
+      return i === ply ? [h('li', { class: 'break', role: 'presentation' }), li] : [li];
     }));
     $('#moves').scrollTop = 1e6;
   }
@@ -158,7 +170,7 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
     if (over) return;
     const id = round;
     const fen = chess.fen();
-    const n = chess.moveNumber();
+    const n = chess.moveNumber(), at = chess.history().length;
     const played = chess.move(m).san;
     draw();
     if (ended()) return;
@@ -166,7 +178,7 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
       const was = await before!;
       const now = await engine!.search(chess.fen(), { ms: 200 });
       if (id !== round) return;
-      slips.push({ fen, played, best: was.best, loss: mine(was.cp) - mine(now.cp), n });
+      slips.push({ fen, played, best: was.best, loss: mine(was.cp) - mine(now.cp), n, at });
       const elo = +level.value;
       const reply = await engine!.search(chess.fen(), { ms: 350, elo: elo || undefined });
       if (id !== round || over) return;
@@ -198,7 +210,7 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
       const number = `${worst.n}${me === 'white' ? '.' : '...'}`;
       kids.push(h('h2', {}, 'Your biggest slip'),
         h('p', {}, `${number}${worst.played} cost about ${(worst.loss / 100).toFixed(1)} pawns. ${number}${best.san} was better.`),
-        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => board.show(new Chess(worst.fen), { orientation: me, lastMove: null, shapes: [arrow(best.from, best.to)] }) }, 'Show me')));
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { board.show(chess, { orientation: me }); board.look(worst.at, [arrow(best.from, best.to)]); } }, 'Show me')));
     } else if (slips.length) kids.push(h('p', {}, 'No single move cost you more than a pawn. Solid.'));
     kids.push(h('h2', {}, 'What was played'),
       h('p', {}, `${notation(game.sans.slice(ply, ply + 6), ply)} …`),

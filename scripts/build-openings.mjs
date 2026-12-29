@@ -48,8 +48,19 @@ for (const [i, raw] of read('src/content/moves.txt').split('\n').entries()) {
   notes[key] ??= why;
 }
 
+const deep = [];
+for (const raw of read('src/content/lines.txt').split('\n')) {
+  if (!raw.trim() || raw.startsWith('#')) continue;
+  const [name, sans = ''] = raw.split('|').map((s) => s.trim());
+  if (!names.has(name)) errors.push(`lines.txt: not in the opening list: ${name}`);
+  if (!lines.some((l) => l[0] === name && `${sans} `.startsWith(`${l[2]} `))) errors.push(`lines.txt: the moves don't start with ${name}`);
+  const c = new Chess();
+  try { for (const m of sans.split(' ')) { c.move(m); if (!notes[`${epd(c)} ${m}`]) errors.push(`lines.txt: no reason in moves.txt for ${c.history().join(' ')}`); } } catch { errors.push(`lines.txt: illegal: ${sans}`); }
+  deep.push([name, sans]);
+}
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
-fs.writeFileSync(new URL('src/data/openings.json', root), JSON.stringify({ lines, ideas, essentials, notes }));
+fs.writeFileSync(new URL('src/data/openings.json', root), JSON.stringify({ lines, ideas, essentials, notes, deep }));
 
 let covered = 0, total = 0;
 for (const name of essentials) {
@@ -57,6 +68,6 @@ for (const name of essentials) {
   const c = new Chess();
   for (const m of l[2].split(' ')) { c.move(m); total++; if (notes[`${epd(c)} ${m}`]) covered++; else console.log('  no note:', name, '→', c.history().join(' ')); }
 }
-console.log(`${lines.length} lines, ${names.size} names, ${families.size} families, ${Object.keys(ideas).length} idea cards, ${Object.keys(notes).length} move notes`);
+console.log(`${lines.length} lines, ${names.size} names, ${families.size} families, ${Object.keys(ideas).length} idea cards, ${Object.keys(notes).length} move notes, ${deep.length} longer lines`);
 console.log(`Essentials: ${essentials.length}; ${covered}/${total} of their moves have a written reason`);
 if (unused.length) console.log('Idea cards matching nothing:', unused.join(', '));

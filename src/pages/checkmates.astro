@@ -93,7 +93,7 @@ import Segment from '../components/Segment.astro';
         go(i);
       }
     };
-    document.onkeydown = (e) => { if (e.target instanceof HTMLInputElement) return; if (e.key === 'ArrowRight') go(at + 1); if (e.key === 'ArrowLeft') go(at - 1); };
+    board.onStep = (by) => go(at + by);
 
     stage.question.textContent = p.name;
     // Some of the accepted answers are only spellings of the name. Show the ones that are really other names.

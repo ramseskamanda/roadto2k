@@ -25,6 +25,13 @@ export class Board {
   private last: ShowOptions = {};
   private timer = 0;
   private side: Color = 'white';
+  /** How many moves before the latest one is on the board. */
+  private back = 0;
+  private playing = false;
+  /** Called when you look back or forward, with the number of moves played at that point. */
+  onLook?: (ply: number) => void;
+  /** Takes over the arrow keys, for pages that step through moves themselves. */
+  onStep?: (by: number) => void;
 
   constructor(private wrap: HTMLElement, public onMove?: (m: UserMove) => void) {
     const el = wrap.querySelector<HTMLElement>('.board')!;
@@ -46,6 +53,36 @@ export class Board {
       },
     });
     document.addEventListener('boardsettings', () => this.cg.set(this.chosen()));
+    document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      // Those keys already mean something in a menu, a row of options and a half-typed answer.
+      const t = e.target;
+      if (!by || t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && (t.type === 'radio' || t.value))) return;
+      if (this.onStep) this.onStep(by);
+      else if (!this.look(this.chess.history().length - this.back + by)) return;
+      e.preventDefault();
+    });
+  }
+
+  /** Shows the board as it was after that many moves. Only looks: the game itself doesn't change. */
+  look(ply: number, shapes: DrawShape[] = []): boolean {
+    const moves = this.chess.history({ verbose: true });
+    const back = moves.length - Math.max(0, Math.min(moves.length, ply));
+    if (this.playing || back === this.back) return false;
+    if (!back) this.show(this.chess, this.last);
+    else {
+      this.closePromotion();
+      this.back = back;
+      const at = moves.length - back;
+      const then = new Chess(moves[at].before), m = moves[at - 1], color = turn(then);
+      this.cg.set({ fen: then.fen(), turnColor: color, check: then.inCheck() ? color : false, lastMove: (m ? [m.from, m.to] : []) as Key[], movable: { color: undefined, dests: new Map() } });
+      this.cg.setShapes([]);
+      this.cg.setAutoShapes(shapes);
+    }
+    this.onLook?.(moves.length - back);
+    document.dispatchEvent(new Event('boardlook'));
+    return true;
   }
 
   /** The parts of the settings popup that CSS can't do. */
@@ -60,6 +97,7 @@ export class Board {
     this.closePromotion();
     this.chess = chess;
     this.last = o;
+    this.back = 0;
     const dests = new Map<Key, Key[]>();
     if (o.interactive) for (const m of chess.moves({ verbose: true })) dests.set(m.from as Key, [...(dests.get(m.from as Key) ?? []), m.to as Key]);
     const color = turn(chess);
@@ -80,7 +118,7 @@ export class Board {
     this.cg.setAutoShapes(o.shapes ?? []);
   }
 
-  shapes(s: DrawShape[]) { this.cg.setAutoShapes(s); }
+  shapes(s: DrawShape[]) { this.last = { ...this.last, shapes: s }; this.cg.setAutoShapes(s); }
 
   /** Vision exercises hide the coordinates, unless the settings say otherwise. */
   vision(on: boolean) { this.wrap.classList.toggle('vision-board', on); }
@@ -94,15 +132,17 @@ export class Board {
   /** Plays moves one by one on the shown position. Resolves false if something else took over the board. */
   async play(chess: Chess, moves: (string | UserMove)[], delay = 650): Promise<boolean> {
     const id = ++this.timer;
+    this.playing = true;
     for (const m of moves) {
       await new Promise((r) => setTimeout(r, delay));
       if (id !== this.timer) return false;
       chess.move(m);
       this.show(chess);
     }
+    this.playing = false;
     return true;
   }
-  stop() { this.timer++; }
+  stop() { this.timer++; this.playing = false; }
 
   private after(from: Key, to: Key) {
     const p = this.chess.get(from as never);

@@ -1,7 +1,7 @@
 # One opening per line:  name | tags | big idea | White wants | Black wants
 # A leading * puts the opening in the "Essentials" set.
 # Every family (the part of a name before the colon) needs a line here. Variations are optional
-# and fall back to their family. Run `npm run data` after editing.
+# and fall back to their family. Run `bun run data` after editing.
 
 # ---------- 1.e4 e5 ----------
 King's Pawn Game | open, classical | Both sides stake a claim in the centre with the e-pawns, opening lines for the bishops and queens straight away. | Develop quickly and look for a well-timed d4. | Hold e5, develop, and answer in the centre with ...d5 when possible.
@@ -214,6 +214,10 @@ English Orangutan | flank, offbeat | White mixes the English with queenside expa
 King's Indian Attack, with Bf5 | system, positional | Black develops the bishop before closing the centre. | Gain time on the bishop with e4. | Hold e4 back and keep a solid centre.
 King's Indian Attack, with e6 | system, attacking | Black takes a French-like shape and White gets a natural kingside attack. | Push e5 and bring pieces to the kingside. | Race on the queenside with ...c5 and ...b5.
 * Nimzo-Larsen Attack | hypermodern, flank | White controls e5 from the long diagonal instead of occupying the centre. | Pressure e5 with Bb2, e3 and Bb5. | Take the centre and support it well.
+Nimzo-Larsen Attack: Modern Variation | hypermodern, strategic | Black takes the centre at once, and the opening revolves around the pawn on e5. | Pressure e5 with Bb2 and Bb5, then play c4 to hold back ...d5. | Guard e5, castle quickly and look for the right moment for ...d5.
+Nimzo-Larsen Attack: Classical Variation | hypermodern, solid | White plays a Queen's Indian with an extra move and challenges the centre from the side. | Control e5 with Bb2 and Nf3, then hit d5 with c4. | Keep a firm pawn on d5, castle, and gain space with ...c5.
+Nimzo-Larsen Attack: Indian Variation | hypermodern, structural | Black develops and waits. White can double Black's pawns with Bxf6, or keep the bishop and play quietly. | After Bxf6, aim everything at d5: c4, Nc3 and a bishop on g2. | Use the two bishops, and play ...f5 to open the g7 bishop's diagonal.
+Nimzo-Larsen Attack: English Variation | hypermodern, flank | Black holds d4 to keep the b2 bishop's diagonal shut, and White tries to open it. | Prepare d4 with e3 and Nf3. | Answer the bishop with ...g6 and ...Bg7, then break with ...d5.
 * Bird Opening | flank, attacking | A Dutch with an extra move: White controls e5 with the f-pawn. | Put a knight on e5 and attack the king. | Use the loosened king, or play the ...e5 From's Gambit.
 * Polish Opening | flank, offbeat | White takes queenside space and prepares Bb2. | Use the long diagonal and push b5 to disturb Black. | Take the centre and attack b4.
 Polish Opening, with d5 | flank, offbeat | Black takes the centre and White continues the queenside fianchetto. | Pressure e5 and expand on the queenside. | Develop naturally and hit b4 with ...a5.

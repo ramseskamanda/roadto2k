@@ -20,6 +20,7 @@ import Base from '../layouts/Base.astro';
         </div>
         <div class="days" id="days"></div>
         <p id="streak"></p>
+        <p id="longest" class="muted"></p>
       </div>
     </section>
   </main>
@@ -28,7 +29,7 @@ import Base from '../layouts/Base.astro';
   import { Chess } from 'chess.js';
   import { Board } from '../lib/board.ts';
   import { plan, type Task } from '../lib/daily.ts';
-  import { LENGTH, addDays, dayDate, dayKey, isDone, score, streak } from '../lib/days.ts';
+  import { LENGTH, addDays, dayDate, dayKey, isDone, longest, score, streak } from '../lib/days.ts';
   import { askMate, playMove, reset, type Done, type Stage } from '../lib/exercises.ts';
   import { nameOpening, playOpening } from '../lib/opening-exercises.ts';
   import { essentials } from '../lib/openings.ts';
@@ -119,8 +120,12 @@ import Base from '../layouts/Base.astro';
         return cell;
       }));
     $<HTMLButtonElement>('#later').disabled = shown >= today.slice(0, 7);
-    const run = streak(daily, today), total = Object.keys(daily).filter((k) => isDone(daily, k)).length;
-    $('#streak').textContent = run ? `${run} ${run === 1 ? 'day' : 'days'} in a row, ${total} in all.` : total ? `${total} ${total === 1 ? 'day' : 'days'} done in all. Do today's to start a new streak.` : 'Finish the challenge to tick off your first day.';
+    const total = Object.keys(daily).filter((k) => isDone(daily, k)).length, run = streak(daily, today), most = longest(daily);
+    const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+    $('#streak').textContent = !total ? 'Finish the challenge to tick off your first day.'
+      : run ? `${days(run)} in a row${most > 1 && run === most ? ', your longest streak yet' : ''}. ${days(total)} done in all.`
+      : `${days(total)} done in all. Do today's to start a new streak.`;
+    $('#longest').textContent = most > run ? `Your longest streak is ${days(most)}.` : '';
   }
   const turnPage = (n: number) => { const d = dayDate(`${shown}-01`); d.setMonth(d.getMonth() + n); shown = dayKey(d).slice(0, 7); calendar(); };
   $('#earlier').addEventListener('click', () => turnPage(-1));

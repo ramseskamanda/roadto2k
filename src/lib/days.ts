@@ -16,3 +16,14 @@ export function streak(days: Days, today: string): number {
   while (isDone(days, day)) { n++; day = addDays(day, -1); }
   return n;
 }
+/** The most days in a row there have ever been. */
+export function longest(days: Days): number {
+  let most = 0;
+  for (const first of Object.keys(days)) {
+    if (!isDone(days, first) || isDone(days, addDays(first, -1))) continue;
+    let n = 0;
+    for (let day = first; isDone(days, day); day = addDays(day, 1)) n++;
+    most = Math.max(most, n);
+  }
+  return most;
+}

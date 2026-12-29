@@ -18,7 +18,7 @@ export function reset(s: Stage) {
   s.board.stop();
   s.board.onMove = undefined;
   s.board.vision(false);
-  document.onkeydown = null;
+  s.board.onStep = undefined;
 }
 export const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
 

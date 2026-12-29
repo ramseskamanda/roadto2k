@@ -24,6 +24,8 @@ export function segment(name: string, onChange: (v: string) => void): () => stri
     if (r.value === saved) r.checked = true;
     r.addEventListener('change', () => { saveSetting(name, r.value); onChange(r.value); });
   }
+  // After a click, let go of it, so that the arrow keys go to the board. Reached with Tab, they still switch options.
+  el.addEventListener('pointerup', () => setTimeout(() => { if (radios.includes(document.activeElement as HTMLInputElement)) (document.activeElement as HTMLElement).blur(); }));
   return () => radios.find((r) => r.checked)!.value;
 }
 
@@ -73,6 +75,9 @@ export const autoNext = () => setting('quiz.next', 'on') === 'on';
 let turn = 0, timer = 0;
 /** Call before leaving a result in any other way than its Next button. */
 export function cancelNext() { turn++; clearTimeout(timer); }
+
+// Looking back through the moves stops the countdown, so you can take your time.
+globalThis.document?.addEventListener('boardlook', () => { cancelNext(); for (const b of document.querySelectorAll('.timed')) b.classList.remove('timed'); });
 
 /** With auto-next on, presses itself: soon after a right answer, later after a wrong one so you can read it. */
 export function nextButton(ok: boolean, go: () => void, after: Promise<boolean> = Promise.resolve(true)) {

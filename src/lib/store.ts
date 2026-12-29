@@ -1,6 +1,6 @@
 // Everything the site remembers lives in this browser's localStorage. There is no server.
 export interface Rec { r: number; w: number; streak: number; at: number }
-interface Data {
+export interface Data {
   items: Record<string, Rec>;
   best: Record<string, number>;
   settings: Record<string, string>;
@@ -16,10 +16,14 @@ function load(): Data {
   try { return { ...empty, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return empty; }
 }
 export const read = load;
+/** False if the browser refused to save. In private mode that's normal: you can play on without saving. */
+export function save(d: Data): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; }
+}
 export function update(fn: (d: Data) => void) {
   const d = load();
   fn(d);
-  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* private mode: play on without saving */ }
+  save(d);
 }
 
 export function record(id: string, ok: boolean) {

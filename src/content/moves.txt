@@ -535,3 +535,68 @@
 7 e3 | Protects c4 and opens the f1 bishop.
 8 e6 | The Semi-Slav shape: solid, and ready to take on c4.
 9 Nf3 | Develops and controls e5.
+
+# The Nimzo-Larsen main lines in lines.txt
+1 b3 | Prepares Bb2 to pressure e5.
+2 e5 | Takes the centre and becomes the bishop's target.
+3 Bb2 | Attacks e5.
+4 Nc6 | Defends e5 with a developing move.
+5 e3 | Opens the f1 bishop's diagonal and leaves the centre pawns flexible.
+6 Nf6 | Develops and prepares ...d5.
+7 Bb5 | Attacks the knight that guards e5. White now threatens to take on c6 and then on e5.
+8 Bd6 | It looks odd in front of the d-pawn, but e5 needs a second guard and the d-pawn can wait.
+9 Na3 | Heads for c4, where the knight would hit both the d6 bishop and e5.
+10 Na5 | Guards c4. Next, ...a6 or ...c6 will chase the b5 bishop.
+11 Be2 | Steps back before it gets chased.
+12 a6 | Takes the b5 square away from White's bishop and knight.
+13 c4 | Takes a grip on d5, so ...d5 becomes harder to play.
+14 O-O | Gets the king safe before the centre opens.
+15 Nc2 | Brings the knight back from the edge. From c2 it covers d4.
+16 Re8 | Stands behind the e5 pawn and frees f8 for the bishop.
+2 d5 | Takes space in the centre and makes e4 hard to play.
+3 Bb2 | Takes the long diagonal and watches e5.
+4 Nf6 | Develops and keeps an eye on e4.
+5 Nf3 | Develops and adds a second guard over e5.
+6 e6 | Supports d5 and opens the f8 bishop's diagonal.
+7 e3 | Frees the f1 bishop and gets ready to support a later d4.
+8 Be7 | A modest square, but Black is now ready to castle.
+9 c4 | Challenges d5 from the side. This is White's main plan here.
+10 O-O | Castles before deciding what to do in the centre.
+11 Nc3 | Puts a second attacker on d5.
+12 c5 | Claims a full share of the centre and fights for d4.
+13 cxd5 | Half-opens the c-file and asks Black how to recapture.
+14 exd5 | Keeps a pawn on d5. Taking with the knight is played almost as often.
+15 d4 | Stops the d5 pawn in its tracks. The pawns on c5 and d5 can now become targets.
+16 Nc6 | Develops and adds pressure on d4.
+2 Nf6 | Develops and waits to see White's plan.
+3 Bb2 | Takes the long diagonal and looks straight at the f6 knight.
+4 g6 | Prepares ...Bg7, to face White's bishop on the same diagonal.
+5 Bxf6 | Gives up the bishop pair to double Black's pawns, before ...Bg7 allows a clean recapture. The most popular move here, though Stockfish slightly prefers to keep the bishop.
+6 exf6 | The only way to take back. The e-pawn leaves the centre, so d5 is harder for Black to guard.
+7 c4 | Grips d5, the square the e-pawn can no longer cover.
+8 Bg7 | Develops behind the f6 pawn, which will step aside to f5.
+9 Nc3 | Adds to the grip on d5.
+10 f5 | Opens the g7 bishop's diagonal, all the way to c3.
+11 Rc1 | Guards the c3 knight and moves the rook off the bishop's diagonal.
+12 O-O | Tucks the king in behind the g7 bishop.
+13 g3 | Prepares Bg2, where the bishop adds to the pressure on d5.
+14 d6 | Opens the c8 bishop's diagonal and frees d7 for the knight.
+15 Bg2 | Takes the other long diagonal, through d5 to b7.
+16 Nd7 | Heads for f6, e5 or c5, and keeps c6 free for a pawn.
+2 c5 | Takes hold of d4, a key square on the b2 bishop's diagonal.
+3 Bb2 | Takes the long diagonal, which runs all the way to g7.
+4 Nc6 | Develops and adds to Black's control of d4 and e5.
+5 e3 | Opens the f1 bishop's diagonal and prepares d4.
+6 Nf6 | Develops and watches e4 and d5.
+7 Nf3 | Develops and gets ready for d4.
+8 g6 | Prepares ...Bg7, to answer White's bishop with one of Black's own.
+9 d4 | Strikes in the centre before Black has castled.
+10 cxd4 | Takes the pawn before it can push on to d5.
+11 Nxd4 | Takes back with a well-placed knight.
+12 Bg7 | Now the two bishops face each other along the long diagonal.
+13 Be2 | Develops and gets ready to castle.
+14 O-O | Gets the king safe before breaking in the centre.
+15 O-O | White does the same. Now both sides are ready for the centre to open.
+16 Nxd4 | Trades knights to make Black's game easier.
+17 Bxd4 | The bishop takes back and stands proudly in the centre.
+18 d5 | Claims an equal share of the centre.
