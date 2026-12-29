@@ -28,7 +28,9 @@ cg-board square.oc.move-dest { background-image: radial-gradient(transparent 0 5
 }
 [data-last='off'] cg-board square.last-move:not(.selected, .check) { background-color: transparent; }
 [data-dests='off'] cg-board square.move-dest { background-image: none; box-shadow: none; }
-[data-coords='off'] .cg-wrap coords { display: none; }
+[data-coords='off'] .board-wrap:not(.vision-board) coords { display: none; }
+/* Vision exercises have their own switch, off unless you turn it on: the labels give the answer away. */
+:root:not([data-vision='on']) .vision-board coords { display: none; }
 .cg-wrap .cg-shapes { opacity: 1; }
 /* Right-clicked squares: red, or orange with Shift or Ctrl. Arrows have those two the other way round. */
 .cg-wrap .cg-shapes circle { display: none; }

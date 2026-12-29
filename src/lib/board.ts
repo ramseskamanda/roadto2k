@@ -82,6 +82,9 @@ export class Board {
 
   shapes(s: DrawShape[]) { this.cg.setAutoShapes(s); }
 
+  /** Vision exercises hide the coordinates, unless the settings say otherwise. */
+  vision(on: boolean) { this.wrap.classList.toggle('vision-board', on); }
+
   flash(kind: 'right' | 'wrong') {
     this.wrap.classList.remove('right', 'wrong');
     void this.wrap.offsetWidth;

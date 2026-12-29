@@ -17,6 +17,7 @@ export function reset(s: Stage) {
   cancelNext();
   s.board.stop();
   s.board.onMove = undefined;
+  s.board.vision(false);
   document.onkeydown = null;
 }
 export const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
@@ -60,6 +61,7 @@ export function playMove(s: Stage, fen: string, san: string, done: Done) {
   s.question.textContent = `Play ${san}`;
   s.sub.textContent = `${sideName(orientation)} to move`;
   s.answer.replaceChildren();
+  s.board.vision(true);
   s.board.show(chess, { orientation, interactive: true, lastMove: null });
   s.board.onMove = (m) => {
     s.board.onMove = undefined;
