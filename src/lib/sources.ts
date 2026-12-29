@@ -24,8 +24,12 @@ export async function profile(user: string): Promise<Profile> {
   return { username: user.trim(), rapid: s.chess_rapid?.last?.rating, blitz: s.chess_blitz?.last?.rating, bullet: s.chess_bullet?.last?.rating };
 }
 
-let cache: { user: string; games: any[] } | null = null;
-async function recent(user: string): Promise<any[]> {
+interface Side { username: string; rating: number; result: string }
+/** A game as Chess.com's archive has it. */
+export interface Archived { pgn: string; rules: string; rated: boolean; time_class: string; end_time: number; url: string; white: Side; black: Side }
+let cache: { user: string; games: Archived[] } | null = null;
+/** The last 30 days. */
+export async function recent(user: string): Promise<Archived[]> {
   const name = user.toLowerCase();
   if (cache?.user === name) return cache.games;
   const since = Date.now() - 30 * DAY;
@@ -36,7 +40,7 @@ async function recent(user: string): Promise<any[]> {
     if (!months.includes(m)) months.push(m);
     if (t >= Date.now()) break;
   }
-  const games: any[] = [];
+  const games: Archived[] = [];
   for (const m of months) {
     const r = await get(`${CC}${name}/games/${m}`);
     if (r.status === 404) continue;

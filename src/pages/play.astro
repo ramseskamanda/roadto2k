@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Segment from '../components/Segment.astro';
-const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
+import { LEVELS } from '../lib/recommend.ts';
 ---
 <Base title="Play it out">
   <main class="trainer play">
@@ -14,7 +14,7 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
       <Segment name="play.source" legend="Where the position comes from" value="master" options={[['mine', 'My games'], ['master', 'Master games']]} />
       <label class="stack">Engine strength
         <select class="field" id="level">
-          {levels.map((l) => <option value={l} selected={l === '1800'}>About {l}</option>)}
+          {LEVELS.map((l) => <option value={String(l)} selected={l === 1800}>About {l}</option>)}
           <option value="0">Full strength</option>
         </select>
       </label>
@@ -46,6 +46,10 @@ const levels = ['1350', '1500', '1650', '1800', '2000', '2200', '2500'];
   const source = segment('play.source', () => ready());
   const level = $<HTMLSelectElement>('#level');
   level.value = setting('play.level', '1800');
+  const asked = new URLSearchParams(location.search).get('level');
+  if (asked && [...level.options].some((o) => o.value === asked)) { level.value = asked; saveSetting('play.level', asked); }
+  // So a reload keeps a level picked later.
+  if (asked) history.replaceState(null, '', location.pathname);
   level.onchange = () => { saveSetting('play.level', level.value); level.blur(); };
   board.onLook = (at) => {
     const list = $('#moves'), all = list.querySelectorAll('button');

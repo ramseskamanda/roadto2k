@@ -27,6 +27,11 @@ const doors = [
       <div><h2>Daily challenge</h2><p id="today">Ten quick exercises, new every day.</p></div>
       <ol class="week" id="week"></ol>
     </a>
+    <section id="tips" hidden>
+      <h2>Worth working on</h2>
+      <p class="muted" id="tips-more" hidden>Connect Chess.com above to get tips from your own games too.</p>
+      <ul class="tips" id="tips-list"></ul>
+    </section>
     <ul class="doors">
       {doors.map((d) => <li><a href={`${base}${d.slug}/`}><MiniBoard fen={d.fen} label={d.label} /><div><h2>{d.title}</h2><p>{d.text}</p><p class="stat" data-stat={d.slug}></p></div></a></li>)}
     </ul>
@@ -36,7 +41,7 @@ const doors = [
   import { LENGTH, addDays, dayDate, dayKey, isDone, score, streak } from '../lib/days.ts';
   import { profile } from '../lib/sources.ts';
   import { known, read, update } from '../lib/store.ts';
-  import { $, h } from '../lib/ui.ts';
+  import { $, base, h } from '../lib/ui.ts';
 
   const GOAL = 2000;
   const form = $<HTMLFormElement>('#connect');
@@ -44,12 +49,23 @@ const doors = [
   const move = (rank: number) => { pawn.style.transform = `translateX(${(Math.max(1, Math.min(8, Math.floor(rank))) - 1) * 100}%)`; };
   move(2);
 
+  async function advise() {
+    const { tips } = await import('../lib/recommend.ts');
+    const d = read(), list = tips(d);
+    $('#tips-list').replaceChildren(...list.map((t) => h('li', {}, h('a', { href: base + t.page }, h('small', {}, t.from), h('h3', {}, t.title), h('p', {}, t.why)))));
+    $('#tips').hidden = !list.length;
+    $('#tips-more').hidden = !!d.user;
+  }
+
   async function show(user: string) {
     const p = await profile(user);
     const kind = p.rapid ? 'rapid' : p.blitz ? 'blitz' : 'bullet';
     const now = p[kind];
-    update((d) => { d.user = p.username; if (now) d.start ??= now; });
+    update((d) => { d.user = p.username; d.rating = now ? { now, kind } : undefined; if (now) d.start ??= now; });
     form.hidden = true;
+    void advise();
+    // The openings are a big download, so only for people with games to match them to.
+    import('../lib/played.ts').then((m) => m.refreshPlayed()).then((fresh) => { if (fresh) return advise(); }).catch(() => {});
     if (!now) { $('#line').textContent = `${p.username} has no rated games on Chess.com yet.`; return; }
     const start = Math.min(read().start ?? now, GOAL - 60);
     const step = (GOAL - start) / 6;
@@ -70,6 +86,8 @@ const doors = [
 
   const d = read();
   if (d.user) { form.hidden = true; $('#line').textContent = ''; show(d.user).catch((err) => { $('#line').textContent = err.message; }); }
+
+  void advise();
 
   // The last seven days, today on the right.
   const today = dayKey(), done = isDone(d.daily, today), run = streak(d.daily, today), begun = d.daily[today]?.length ?? 0;

@@ -3,8 +3,8 @@ import data from '../data/openings.json';
 
 export interface Idea { tags: string[]; idea: string; white: string; black: string }
 type Line = [name: string, eco: string, sans: string];
-const { lines, ideas, essentials, notes, deep } = data as unknown as
-  { lines: Line[]; ideas: Record<string, Idea>; essentials: string[]; notes: Record<string, string>; deep: [name: string, sans: string][] };
+const { lines, ideas, essentials, notes, deep, groups, popular } = data as unknown as
+  { lines: Line[]; ideas: Record<string, Idea>; essentials: string[]; notes: Record<string, string>; deep: [name: string, sans: string][]; groups: [title: string, names: string[]][]; popular: string[] };
 
 /** Every way to reach each named opening, shortest first. */
 const byName = new Map<string, string[][]>();
@@ -25,6 +25,10 @@ export function ideaFor(name: string): [about: string, idea: Idea] {
 
 export interface Branch { name: string; sans: string[] }
 const nameAt = new Map(lines.map(([name, , sans]) => [sans, name]));
+/** The most exact name for a game that starts like this. */
+export function nameOf(sans: string[]): string | undefined {
+  for (let n = sans.length; n; n--) { const name = nameAt.get(sans.slice(0, n).join(' ')); if (name) return name; }
+}
 /** The named openings that come next, the ones that lead to most others first. */
 export function branches(name: string): Branch[] {
   const found = new Map<string, { sans: string[]; size: number }>();
@@ -50,4 +54,4 @@ export function branches(name: string): Branch[] {
 export const mainLines = (name: string): Branch[] =>
   deep.filter(([, sans]) => byName.get(name)!.some((v) => `${sans} `.startsWith(`${v.join(' ')} `))).map(([n, sans]) => ({ name: n, sans: sans.split(' ') }));
 
-export { byName, essentials, families, names, notes, scopes };
+export { byName, essentials, families, groups, popular, names, notes, scopes };

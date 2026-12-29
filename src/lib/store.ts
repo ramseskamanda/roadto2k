@@ -1,5 +1,7 @@
 // Everything the site remembers lives in this browser's localStorage. There is no server.
 export interface Rec { r: number; w: number; streak: number; at: number }
+/** Your games with one opening and colour. `expected` is the score the ratings predicted. */
+export interface Played { name: string; color: 'white' | 'black'; games: number; points: number; expected: number }
 export interface Data {
   items: Record<string, Rec>;
   best: Record<string, number>;
@@ -8,6 +10,10 @@ export interface Data {
   daily: Record<string, boolean[]>;
   user?: string;
   start?: number;
+  /** Your Chess.com rating when it was last looked up. */
+  rating?: { now: number; kind: string };
+  /** Worked out from your Chess.com games now and then. See played.ts. */
+  played?: { user: string; at: number; list: Played[] };
 }
 const KEY = 'roadto2k';
 

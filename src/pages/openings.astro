@@ -25,9 +25,11 @@ import Segment from '../components/Segment.astro';
   import { reset, type Done, type Stage } from '../lib/exercises.ts';
   import { notation, steps } from '../lib/explain.ts';
   import { nameOpening, playOpening } from '../lib/opening-exercises.ts';
-  import { branches, byName, essentials, ideaFor, mainLines, names, notes, scopes, type Branch } from '../lib/openings.ts';
-  import { pick, sample } from '../lib/store.ts';
-  import { $, Tally, h, nextButton, segment } from '../lib/ui.ts';
+  import { branches, byName, groups, ideaFor, mainLines, names, notes, popular, scopes, type Branch } from '../lib/openings.ts';
+  import { lastPlayed, refreshPlayed } from '../lib/played.ts';
+  import { half } from '../lib/recommend.ts';
+  import { pick, read, sample } from '../lib/store.ts';
+  import { $, Tally, base, h, nextButton, segment } from '../lib/ui.ts';
 
   const board = new Board($('.board-wrap'));
   const stage: Stage = { board, question: $('#question'), sub: $('#sub'), answer: $('#answer') };
@@ -78,15 +80,27 @@ import Segment from '../components/Segment.astro';
     $('#question').textContent = 'Learn an opening';
     $('#sub').textContent = `Step through the moves and see why each one is played. ${names.length.toLocaleString('en')} to choose from.`;
     const list = h('ul', { class: 'pick' });
+    const row = (n: string, about = notation(byName.get(n)![0])) => h('li', {}, h('button', { onclick: () => study(n) }, n, h('small', {}, about)));
+    const section = (title: string, rows: HTMLElement[]) => (rows.length ? [h('li', { class: 'head' }, title), ...rows] : []);
+    /** Yours first, then the popular ones, then every essential by first moves. */
+    const sections = () => [
+      ...section('You play these most', (lastPlayed() ?? []).filter((p) => p.games > 1).slice(0, 5).map((p) =>
+        row(p.name, `${p.games} games as ${p.color === 'white' ? 'White' : 'Black'} in 30 days, ${half(p.points)} ${p.points === 1 ? 'point' : 'points'}`))),
+      ...(read().user ? [] : [h('li', { class: 'muted' }, h('a', { href: base }, 'Connect Chess.com'), ' to see the ones you play most here.')]),
+      ...section('Most popular with masters', popular.map((n) => row(n))),
+      ...groups.flatMap(([title, all]) => section(title, all.map((n) => row(n)))),
+    ];
     const draw = (q: string) => {
       const want = q.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '');
       const plain = (n: string) => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '');
-      const hits = want ? names.filter((n) => want.split(/\s+/).every((w) => plain(n).includes(w))).sort((a, b) => a.length - b.length).slice(0, 60) : essentials;
-      list.replaceChildren(...hits.map((n) => h('li', {}, h('button', { onclick: () => study(n) }, n, h('small', {}, notation(byName.get(n)![0]))))));
-      if (!hits.length) list.replaceChildren(h('li', { class: 'muted' }, 'No opening by that name.'));
+      const hits = want ? names.filter((n) => want.split(/\s+/).every((w) => plain(n).includes(w))).sort((a, b) => a.length - b.length).slice(0, 60) : [];
+      list.replaceChildren(...(want ? hits.map((n) => row(n)) : sections()));
+      if (want && !hits.length) list.replaceChildren(h('li', { class: 'muted' }, 'No opening by that name.'));
     };
     const search = h('input', { class: 'field', type: 'search', placeholder: 'Search openings', 'aria-label': 'Search openings', oninput: () => draw(search.value) });
     draw('');
+    // Without the network the list simply stays as it is.
+    refreshPlayed().then((fresh) => { if (fresh && list.isConnected && !search.value && !list.scrollTop) draw(''); }).catch(() => {});
     $('#answer').replaceChildren(search, list);
   }
 

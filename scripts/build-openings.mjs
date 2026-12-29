@@ -22,15 +22,21 @@ const families = new Set([...names].map((n) => n.split(':')[0]));
 
 const ideas = {};
 const essentials = [];
+const groups = [];
 for (const raw of read('src/content/openings.txt').split('\n')) {
+  const heading = raw.match(/^# -+ (.+?) -+$/)?.[1];
+  if (heading) groups.push([heading, []]);
   if (!raw.trim() || raw.startsWith('#')) continue;
   const star = raw.startsWith('* ');
   const [name, tags, idea, white, black] = raw.replace(/^\* /, '').split('|').map((s) => s.trim());
   if (!black) errors.push(`Incomplete line: ${raw.slice(0, 60)}`);
   if (ideas[name]) errors.push(`Duplicate: ${name}`);
   ideas[name] = { tags: tags.split(',').map((t) => t.trim()), idea, white, black };
-  if (star) names.has(name) ? essentials.push(name) : errors.push(`Essential not in the opening list: ${name}`);
+  if (star) names.has(name) ? (essentials.push(name), groups.at(-1)[1].push(name)) : errors.push(`Essential not in the opening list: ${name}`);
 }
+// Already sorted. See fetch-popular.mjs.
+const popular = Object.keys(JSON.parse(read('data-src/popular.json'))).slice(0, 8);
+for (const p of popular) if (!names.has(p)) errors.push(`popular.json: not in the opening list: ${p}`);
 for (const f of families) if (!ideas[f]) errors.push(`Family without an idea: ${f}`);
 const unused = Object.keys(ideas).filter((n) => !names.has(n) && !families.has(n));
 
@@ -60,7 +66,7 @@ for (const raw of read('src/content/lines.txt').split('\n')) {
 }
 
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
-fs.writeFileSync(new URL('src/data/openings.json', root), JSON.stringify({ lines, ideas, essentials, notes, deep }));
+fs.writeFileSync(new URL('src/data/openings.json', root), JSON.stringify({ lines, ideas, essentials, notes, deep, groups, popular }));
 
 let covered = 0, total = 0;
 for (const name of essentials) {

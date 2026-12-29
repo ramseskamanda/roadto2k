@@ -1,5 +1,5 @@
 # One opening per line:  name | tags | big idea | White wants | Black wants
-# A leading * puts the opening in the "Essentials" set.
+# A leading * puts the opening in the "Essentials" set. The dashed headings are its sections in Learn.
 # Every family (the part of a name before the colon) needs a line here. Variations are optional
 # and fall back to their family. Run `bun run data` after editing.
 
@@ -51,7 +51,7 @@ Irish Gambit | gambit, dubious | White gives a whole knight for a pawn centre. F
 Bongcloud Attack | joke, dubious | White moves the king on move two, breaking every opening principle for fun. | Get out of the opening alive. | Develop normally and open the centre against the king.
 Gunderam Defense | offbeat, passive | Black guards e5 with the queen, blocking the bishop on f8. | Develop with Nc3 and d4 and aim a knight at d5. | Untangle with ...c6 and ...d6.
 
-# ---------- Semi-open ----------
+# ---------- Other replies to 1.e4 ----------
 * Sicilian Defense | sharp, asymmetrical | Black fights for d4 with a wing pawn, so the position is unbalanced from move one. | Open with d4, use the lead in development, and attack the king. | Use the half-open c-file and the extra central pawn for queenside counterplay.
 * Sicilian Defense: Najdorf Variation | sharp, theoretical | The small move ...a6 takes b5 from White's pieces and prepares ...e5 or ...b5. | Attack with f3 and g4, Bg5, or Bc4 before Black's queenside play arrives. | Expand with ...b5, pressure c3 and e4, and choose between ...e5 and ...e6.
 * Sicilian Defense: Dragon Variation | sharp, attacking | Black's g7 bishop breathes fire down the long diagonal while the kings often castle on opposite sides. | Play Be3, Qd2, castle long, then open the h-file and trade the dark-squared bishops. | Attack down the c-file, often with an exchange sacrifice on c3.

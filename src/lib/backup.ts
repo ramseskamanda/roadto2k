@@ -2,7 +2,8 @@
 import type { Data, Rec } from './store.ts';
 
 const APP = 'roadto2k';
-export const pack = (data: Data, day: string) => JSON.stringify({ app: APP, version: 1, day, data }, null, 1);
+/** Leaves out your rating and the openings from your games: any browser can look those up again. */
+export const pack = ({ played, rating, ...data }: Data, day: string) => JSON.stringify({ app: APP, version: 1, day, data }, null, 1);
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0;
@@ -32,5 +33,5 @@ export function merge(here: Data, file: Data): Data {
   for (const [k, v] of Object.entries(file.items)) if (!items[k] || v.at > items[k].at) items[k] = v;
   for (const [k, v] of Object.entries(file.best)) best[k] = Math.max(best[k] ?? 0, v);
   for (const [k, v] of Object.entries(file.daily)) if (v.length > (daily[k]?.length ?? 0)) daily[k] = v;
-  return { items, best, daily, settings: { ...here.settings, ...file.settings }, user: file.user ?? here.user, start: file.start ?? here.start };
+  return { ...here, items, best, daily, settings: { ...here.settings, ...file.settings }, user: file.user ?? here.user, start: file.start ?? here.start };
 }
