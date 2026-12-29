@@ -41,7 +41,7 @@ export function askMate(s: Stage, pattern: Pattern, pos: Position, level: Level,
     if (!hard) return done(ok);
     const c = new Chess(pos.fen);
     s.board.show(c, { orientation: mater, lastMove: null });
-    done(ok, { after: s.board.play(c, line, autoNext() ? 550 : 900) });
+    done(ok, { after: s.board.play(c, line, autoNext() ? 400 : 900) });
   };
   if (level === 'easy') {
     const wrong = shuffle(patterns.filter((p) => !like.includes(p))).slice(0, 3);

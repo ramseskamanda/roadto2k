@@ -81,7 +81,7 @@ export function nextButton(ok: boolean, go: () => void, after: Promise<boolean> 
   const b = h('button', { class: 'btn main', onclick: () => { cancelNext(); go(); } }, 'Next');
   if (autoNext()) after.then((finished) => {
     if (!finished || mine !== turn) return;
-    const wait = ok ? 1200 : 3000;
+    const wait = ok ? 500 : 1500;
     b.style.setProperty('--wait', `${wait}ms`);
     b.classList.add('timed');
     // The setting may have been switched off during the wait.
