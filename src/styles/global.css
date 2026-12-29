@@ -143,14 +143,15 @@ button, input, select { font: inherit; color: inherit; }
 .month { display: flex; align-items: center; gap: 0.4rem; }
 .month h2 { margin-right: auto; }
 .month .btn { padding: 0.3rem 0.8rem; min-height: 2.4rem; }
-.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.days > span { aspect-ratio: 1.25; display: grid; place-items: center; border-radius: 3px; background: light-dark(#e4e8de, #1e221b); font-size: 0.95rem; }
-.days > .weekday { background: none; aspect-ratio: auto; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
-.days > .ahead { background: none; color: var(--muted); }
-/* A finished day, here and in the strip on the home page: a tick over the square, the day in its corner. */
-.days > .did, .week .did { position: relative; place-items: start; padding: 0.25em 0.4em; background: var(--mark); color: var(--on-mark); font-size: 0.7rem; font-weight: 700; line-height: 1; }
-.did::after { content: ''; position: absolute; inset: 22% 8% 6% 22%; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13l5.5 6L20 6'/%3E%3C/svg%3E") center / contain no-repeat; }
-.days > .today { outline: 2px solid var(--ink); outline-offset: -2px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.45rem 0.6rem; text-align: center; }
+.weekday { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+/* A day, here and in the strip on the home page: a square, ticked when the day is done, with its name below. */
+.day { font-size: 0.9rem; font-weight: 650; line-height: 1.5; text-align: center; }
+.day i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 4px; background: light-dark(#e4e8de, #1e221b); }
+.day.did i::after { content: ''; width: 50%; aspect-ratio: 1; background: light-dark(#4d7a2d, #8fbd66); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12.5l5.5 5.5L20.5 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.day.today i { outline: 2px solid var(--ink); outline-offset: -2px; }
+.day.ahead { color: var(--muted); font-weight: 400; }
+.day.ahead i { opacity: 0.45; }
 
 /* Play */
 .player { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; font-weight: 600; min-height: 2.4rem; }
@@ -177,9 +178,8 @@ button, input, select { font: inherit; color: inherit; }
 a.today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 2rem; color: inherit; text-decoration: none; background: var(--panel); border-radius: 6px; padding: 1.1rem 1.25rem; }
 a.today:hover { background: light-dark(#fff, #30362b); }
 a.today:hover h2 { text-decoration: underline; text-underline-offset: 0.2em; }
-.week { display: flex; gap: 4px; list-style: none; padding: 0; }
-.week li { width: 2.2rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 3px; background: light-dark(#e4e8de, #1e221b); color: var(--muted); font-size: 0.9rem; font-weight: 600; }
-.week .today { outline: 2px solid var(--ink); outline-offset: -2px; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 2.4rem)); gap: 0.4rem; list-style: none; padding: 0; }
+.week .day { font-size: 0.85rem; }
 .doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: clamp(1rem, 2.5vw, 1.75rem); list-style: none; }
 .doors a { display: grid; grid-template-columns: clamp(7rem, 30%, 9.5rem) 1fr; gap: 1.1rem; align-items: center; color: inherit; text-decoration: none; background: var(--panel); border-radius: 6px; padding: 0.9rem; height: 100%; }
 .doors a:hover { background: light-dark(#fff, #30362b); }

@@ -79,7 +79,8 @@ const doors = [
     : run ? `${runs}. Do today's to keep it going.` : 'Ten quick exercises, new every day.';
   $('#week').replaceChildren(...Array.from({ length: 7 }, (_, i) => {
     const key = addDays(today, i - 6), did = isDone(d.daily, key), date = dayDate(key);
-    return h('li', { class: [did ? 'did' : '', key === today ? 'today' : ''].join(' ').trim() },
+    return h('li', { class: ['day', did ? 'did' : '', key === today ? 'today' : ''].join(' ').trim() },
+      h('i'),
       h('span', { 'aria-hidden': 'true' }, date.toLocaleDateString('en-GB', { weekday: 'narrow' })),
       h('span', { class: 'sr' }, `${date.toLocaleDateString('en-GB', { weekday: 'long' })}: ${did ? 'done' : 'not done'}`));
   }));

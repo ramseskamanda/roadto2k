@@ -113,14 +113,14 @@ import Base from '../layouts/Base.astro';
       ...Array.from({ length }, (_, i) => {
         const key = addDays(first, i);
         const did = isDone(daily, key);
-        const cell = h('span', { class: [did ? 'did' : '', key === today ? 'today' : '', key > today ? 'ahead' : ''].join(' ').trim(), title: did ? `${score(daily, key)} of ${LENGTH}` : '' },
-          String(i + 1), did ? h('span', { class: 'sr' }, ` done, ${score(daily, key)} of ${LENGTH}`) : '');
+        const cell = h('span', { class: ['day', did ? 'did' : '', key === today ? 'today' : '', key > today ? 'ahead' : ''].join(' ').trim(), title: did ? `${score(daily, key)} of ${LENGTH}` : '' },
+          h('i'), String(i + 1), did ? h('span', { class: 'sr' }, ` done, ${score(daily, key)} of ${LENGTH}`) : '');
         if (i === 0) cell.style.gridColumn = String(((month.getDay() + 6) % 7) + 1);
         return cell;
       }));
     $<HTMLButtonElement>('#later').disabled = shown >= today.slice(0, 7);
     const run = streak(daily, today), total = Object.keys(daily).filter((k) => isDone(daily, k)).length;
-    $('#streak').textContent = run ? `${run} ${run === 1 ? 'day' : 'days'} in a row, ${total} in all.` : total ? `${total} ${total === 1 ? 'day' : 'days'} done in all. Do today's to start a new streak.` : 'Finish the challenge to fill in your first day.';
+    $('#streak').textContent = run ? `${run} ${run === 1 ? 'day' : 'days'} in a row, ${total} in all.` : total ? `${total} ${total === 1 ? 'day' : 'days'} done in all. Do today's to start a new streak.` : 'Finish the challenge to tick off your first day.';
   }
   const turnPage = (n: number) => { const d = dayDate(`${shown}-01`); d.setMonth(d.getMonth() + n); shown = dayKey(d).slice(0, 7); calendar(); };
   $('#earlier').addEventListener('click', () => turnPage(-1));
