@@ -7,6 +7,7 @@ A personal chess trainer for reaching 2000 on Chess.com in 2027. It is a static 
 | Daily challenge | Ten exercises a day: four moves to find, three mates and three openings. A calendar, your streak and your longest streak show the days you've done. |
 | Checkmates | 30 named mates. Learn: see how each one traps the king. Easy: four choices. Normal: type the name. Hard: name it from two or more moves away. |
 | Openings | 3,177 names. Learn: step through with a reason for every move, then on to the lines that follow. The ones you play most come first, then the popular ones, then the rest by first moves. Easy, Normal, and Hard, where you play the line. |
+| Endgames | The four basic mates: queen, rook, two rooks and two bishops. Learn: the rule for each, step by step through an example. Practice: give mate from a random position while Stockfish defends. |
 | Vision | See a move in notation, play it, repeat against the clock. The board has no coordinates unless you switch them on in Settings. |
 | Play it out | Take over a position from your last 30 days on Chess.com, or from a master game, see the moves that led to it, and finish it against Stockfish. |
 

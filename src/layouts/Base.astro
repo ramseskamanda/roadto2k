@@ -2,10 +2,10 @@
 import '../styles/global.css';
 import font from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import Settings from '../components/Settings.astro';
-const { title, description = 'Checkmate patterns, openings, board vision and play-it-out training.' } = Astro.props;
+const { title, description = 'Checkmate patterns, openings, basic endgames, board vision and play-it-out training.' } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const here = Astro.url.pathname.replace(/\/$/, '');
-const links = [['daily', 'Daily'], ['checkmates', 'Checkmates'], ['openings', 'Openings'], ['vision', 'Vision'], ['play', 'Play']];
+const links = [['daily', 'Daily'], ['checkmates', 'Checkmates'], ['openings', 'Openings'], ['endgames', 'Endgames'], ['vision', 'Vision'], ['play', 'Play']];
 ---
 <!doctype html>
 <html lang="en">

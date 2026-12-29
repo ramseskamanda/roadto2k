@@ -66,6 +66,7 @@ test('practice tip is the latest miss that still stands', () => {
   expect(tip.page).toBe(`checkmates/?learn=${b.id}`);
   expect(tip.why).toContain('one other checkmate');
   expect(fromPractice({ 'op:Sicilian Defense': r(1, 0, 20) } as Data['items'], 'Sicilian Defense')).toBeNull();
+  expect(fromPractice({ 'end:rook': r(1, 0, 40), ...items })).toMatchObject({ title: 'Rook and king', page: 'endgames/?learn=rook' });
   expect(fromPractice({})).toBeNull();
 });
 
@@ -79,8 +80,10 @@ test('next step suits the rating', () => {
   d.settings = { 'play.level': '2500' } as Data['settings'];
   expect(nextStep(d)?.title).toBe('Play it out at 1650');
   d.settings = { 'play.level': '1800' } as Data['settings'];
+  expect(nextStep(d)?.title).toBe('Endgames');
+  d.items = { 'end:rook': { r: 1, w: 0, streak: 1, at: 1 } };
   expect(nextStep(d)?.why).toContain("haven't been asked yet");
-  d.items = Object.fromEntries(patterns.map((p) => [`mate:${p.id}`, { r: 1, w: 0, streak: 1, at: 1 }]));
+  Object.assign(d.items, Object.fromEntries(patterns.map((p) => [`mate:${p.id}`, { r: 1, w: 0, streak: 1, at: 1 }])));
   expect(nextStep(d)).toBeNull();
 });
 

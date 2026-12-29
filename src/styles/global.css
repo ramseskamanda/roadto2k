@@ -67,6 +67,7 @@ button, input, select { font: inherit; color: inherit; }
 .trainer { display: grid; grid-template-columns: minmax(0, min(calc(100dvh - 6.5rem), 780px)) minmax(19rem, 26rem); gap: var(--gap); justify-content: center; align-items: start; padding: 0 var(--gap) var(--gap); }
 .side { background: var(--panel); border-radius: 6px; padding: clamp(1rem, 2vw, 1.5rem); display: grid; gap: 1.1rem; min-width: 0; }
 .stack { display: grid; gap: 0.6rem; }
+.stack > p { text-wrap: pretty; }
 .tally { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: 0.95rem; }
 
 .choices { display: grid; gap: 0.5rem; }
@@ -90,6 +91,12 @@ button, input, select { font: inherit; color: inherit; }
 .why { background: light-dark(#e4e8de, #1e221b); border-radius: 4px; padding: 0.8rem 1rem; }
 .why b { font-weight: 700; margin-right: 0.35rem; }
 
+.rules { display: grid; gap: 0.15rem; list-style: none; counter-reset: rule; margin: 0 -0.6rem; }
+.rules li { counter-increment: rule; display: grid; grid-template-columns: 1.1rem 1fr; gap: 0.5rem; padding: 0.4rem 0.6rem; border-radius: 4px; }
+.rules li::before { content: counter(rule); color: var(--muted); font-weight: 650; }
+.rules li[aria-current] { background: var(--mark); color: var(--on-mark); }
+.rules li[aria-current]::before { color: inherit; }
+
 .moves { display: flex; flex-wrap: wrap; gap: 0.1rem 0.15rem; list-style: none; max-height: 14rem; overflow: auto; }
 .moves li { display: flex; align-items: center; }
 .moves i { font-style: normal; color: var(--muted); margin: 0 0.15rem 0 0.4rem; }
@@ -98,7 +105,7 @@ button, input, select { font: inherit; color: inherit; }
 .moves button[aria-current] { background: var(--mark); color: var(--on-mark); }
 .moves .past button:not([aria-current]) { color: var(--muted); font-weight: 450; }
 .moves .break { flex-basis: 100%; height: 0.3rem; }
-.moves:empty + .keys { display: none; }
+.moves:empty, .moves:empty + .keys { display: none; }
 @media (hover: none) { .keys { display: none; } }
 
 .pick { list-style: none; max-height: min(26rem, 50dvh); overflow: auto; margin: 0 -0.5rem; }
@@ -208,6 +215,8 @@ a.today:hover h2 { text-decoration: underline; text-underline-offset: 0.2em; }
 .tips small { color: var(--link); font-size: 0.9rem; font-weight: 600; }
 .tips h3 { font-size: 1.1rem; font-weight: 700; }
 .doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: clamp(1rem, 2.5vw, 1.75rem); list-style: none; }
+/* An odd one out gets the whole row. */
+.doors li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .doors a { display: grid; grid-template-columns: clamp(7rem, 30%, 9.5rem) 1fr; gap: 1.1rem; align-items: center; color: inherit; text-decoration: none; background: var(--panel); border-radius: 6px; padding: 0.9rem; height: 100%; }
 .doors a:hover { background: light-dark(#fff, #30362b); }
 .doors a:hover h2 { text-decoration: underline; text-underline-offset: 0.2em; }
@@ -221,10 +230,13 @@ a.today:hover h2 { text-decoration: underline; text-underline-offset: 0.2em; }
   .trainer { gap: 0.75rem; }
   .settings { inset: auto 0 0; width: 100%; max-height: 58dvh; border-radius: 12px 12px 0 0; }
 }
+/* The menu gets a row of its own once it no longer fits between the name and Settings. */
+@media (max-width: 48rem) { .top nav { order: 1; width: calc(100% + 1.2rem); } }
 @media (max-width: 34rem) {
-  .top nav { order: 1; }
-  .top nav { width: calc(100% + 1.2rem); justify-content: space-between; }
+  .top nav { justify-content: space-between; }
   .top nav { gap: 0; }
-  .top nav a { padding-inline: 0.4rem; font-size: clamp(0.85rem, 4vw, 1rem); }
+  /* Six names in one row: slightly narrower letters instead of tiny ones. */
+  .top nav a { padding-inline: 0.35rem; font-size: clamp(0.75rem, 3.9vw, 1rem); font-stretch: 86%; }
+  .seg span { padding-inline: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0.01ms !important; } }

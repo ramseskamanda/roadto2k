@@ -1,0 +1,176 @@
+---
+import Base from '../layouts/Base.astro';
+import Segment from '../components/Segment.astro';
+import { endings } from '../content/endings.ts';
+---
+<Base title="Endgames">
+  <main class="trainer">
+    <div class="board-wrap"><div class="board"></div></div>
+    <section class="side">
+      <Segment name="endgames.mode" legend="Mode" value="learn" options={[['learn', 'Learn'], ['practice', 'Practice']]} />
+      <Segment name="endgames.which" id="which" legend="Which mate" value="any" options={[['any', 'Any'], ...endings.map((e): [string, string] => [e.id, e.short])]} />
+      <div class="tally" id="tally"></div>
+      <div class="stack">
+        <h1 id="question">Endgames</h1>
+        <p class="muted" id="sub" role="status"></p>
+      </div>
+      <div id="answer" class="stack"></div>
+      <div id="reveal" class="card" hidden aria-live="polite"></div>
+    </section>
+  </main>
+</Base>
+<script>
+  import { Chess, type Move } from 'chess.js';
+  import { endings, type Ending } from '../content/endings.ts';
+  import { Board, mark, type UserMove } from '../lib/board.ts';
+  import { outcome, start as position, ways } from '../lib/endgames.ts';
+  import { Engine } from '../lib/engine.ts';
+  import { reset, type Stage } from '../lib/exercises.ts';
+  import { uci } from '../lib/patterns.ts';
+  import { pick, read, record } from '../lib/store.ts';
+  import { $, Tally, h, nextButton, segment } from '../lib/ui.ts';
+
+  const board = new Board($('.board-wrap'));
+  const stage: Stage = { board, question: $('#question'), sub: $('#sub'), answer: $('#answer') };
+  const tally = new Tally($('#tally'));
+  const mode = segment('endgames.mode', () => begin());
+  const which = segment('endgames.which', () => begin());
+  let engine: Engine | null = null;
+  /** Goes up whenever something else takes over, so that a late reply from the engine is dropped. */
+  let round = 0;
+
+  function begin() { mode() === 'learn' ? browse() : practise(); }
+  function open(title: string, sub: string, practice = false) {
+    round++;
+    reset(stage);
+    board.onLook = undefined;
+    $('#which').hidden = $('#tally').hidden = !practice;
+    $('#reveal').hidden = true;
+    stage.question.textContent = title;
+    stage.sub.textContent = sub;
+  }
+
+  // ---------- Learn ----------
+  const played = (e: Ending) => { const c = new Chess(e.fen); for (const [move, , , reply] of e.line) { c.move(move); if (reply) c.move(reply); } return c; };
+  const preview = (e: Ending) => board.show(played(e), { orientation: 'white' });
+
+  function browse() {
+    open('Learn a basic mate', "The endings you should win every time. Each one has a simple rule, so you never have to work it out at the board.");
+    preview(endings[0]);
+    const { items } = read();
+    stage.answer.replaceChildren(h('ul', { class: 'pick' }, ...endings.map((e) => {
+      const seen = items[`end:${e.id}`];
+      const state = !seen ? '' : seen.streak >= 2 ? 'Known' : seen.streak === 0 ? 'Missed last time' : 'Right last time';
+      return h('li', {}, h('button', { onclick: () => study(e), onmouseenter: () => preview(e), onfocus: () => preview(e) }, e.name, h('small', {}, state)));
+    })));
+  }
+
+  /** "The king goes down and left." */
+  function went(m: Move) {
+    const x = m.to.charCodeAt(0) - m.from.charCodeAt(0), y = +m.to[1] - +m.from[1];
+    return `The king goes ${[y > 0 ? 'up' : y < 0 ? 'down' : '', x > 0 ? 'right' : x < 0 ? 'left' : ''].filter(Boolean).join(' and ')}.`;
+  }
+
+  function study(e: Ending) {
+    open(e.name, `Perfect play needs ${e.most} moves at most. You have 50.`);
+    const all = played(e).history({ verbose: true });
+    let at = 0;
+    const why = h('p', { class: 'why', 'aria-live': 'polite' });
+    const moves = h('ol', { class: 'moves', 'aria-label': 'Moves' });
+    all.forEach((m, i) => moves.append(h('li', {}, i % 2 ? '' : h('i', {}, `${i / 2 + 1}.`), h('button', { onclick: () => go(i + 1) }, m.san))));
+    const back = h('button', { class: 'btn', onclick: () => go(at - 1) }, 'Back');
+    const fwd = h('button', { class: 'btn main', onclick: () => go(at + 1) }, 'Next move');
+    const rules = h('ol', { class: 'rules' }, ...e.rules.map((r) => h('li', {}, r)));
+    const go = (n: number) => {
+      at = Math.max(0, Math.min(all.length, n));
+      const c = new Chess(e.fen);
+      for (const m of all.slice(0, at)) c.move(m.san);
+      const m = all[at - 1], step = m && e.line[(at - 1) >> 1], white = at % 2 === 1;
+      board.show(c, { orientation: 'white', shapes: white ? ways(c).map((s) => mark(s)) : [] });
+      why.replaceChildren(...(step ? [h('b', {}, `${((at + 1) >> 1)}.${white ? '' : '..'}${m.san}`), white ? step[2] : went(m)] : ['Step through an example to see the rule at work. The marked squares are the ones the king can go to next.']));
+      [...rules.children].forEach((li, i) => (step?.[1] === i + 1 ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current')));
+      moves.querySelectorAll('button').forEach((b, i) => (i === at - 1 ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+      back.disabled = at === 0;
+      fwd.disabled = at === all.length;
+    };
+    board.onStep = (by) => go(at + by);
+    stage.answer.replaceChildren(why, h('div', { class: 'row' }, back, fwd), moves);
+    $('#reveal').replaceChildren(h('h2', {}, 'The rule'), rules, h('p', {}, h('b', {}, 'Watch out. '), e.trap),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => choose(e) }, 'Practise this one'),
+        h('button', { class: 'link', onclick: begin }, mode() === 'learn' ? 'All basic mates' : 'Back to practice')));
+    $('#reveal').hidden = false;
+    go(0);
+    scrollTo({ top: 0 });
+  }
+
+  // ---------- Practice ----------
+  /** Switches the controls to practising this one, as if you had clicked them. */
+  function choose(e: Ending) {
+    for (const [name, value] of [['endgames.which', e.id], ['endgames.mode', 'practice']]) $<HTMLInputElement>(`input[name="${name}"][value="${value}"]`).click();
+    // Already practising: the clicks changed nothing.
+    if (!$('#which').offsetParent) begin();
+    scrollTo({ top: 0 });
+  }
+
+  /** A new position, or with `redo` the same one again. */
+  function practise(redo?: { ending: Ending; from: string }) {
+    const ending = redo?.ending ?? endings.find((x) => x.id === which()) ?? pick(endings, (x) => `end:${x.id}`);
+    const from = redo?.from ?? position(ending);
+    open(ending.name, "You're White. Give mate within 50 moves.", true);
+    const id = round, chess = new Chess(from);
+    engine ??= new Engine();
+    let over = false;
+    const moves = h('ol', { class: 'moves', 'aria-label': 'Moves' });
+    const next = () => practise(), again = () => practise({ ending, from });
+    stage.answer.replaceChildren(moves, h('div', { class: 'row' },
+      h('button', { class: 'btn', onclick: again }, 'Restart'),
+      h('button', { class: 'link', onclick: next }, 'New position'),
+      h('button', { class: 'link', onclick: () => study(ending) }, 'Learn this one')));
+
+    const draw = () => {
+      board.show(chess, { orientation: 'white', interactive: !over && chess.turn() === 'w' });
+      const sans = chess.history();
+      moves.replaceChildren(...sans.map((s, i) => h('li', {}, i % 2 ? '' : h('i', {}, `${i / 2 + 1}.`),
+        h('button', { onclick: () => board.look(i + 1), 'aria-current': i === sans.length - 1 ? 'step' : undefined }, s))));
+      moves.scrollTop = 1e6;
+    };
+    board.onLook = (at) => moves.querySelectorAll('button').forEach((b, i) => (i === at - 1 ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+
+    const ended = () => {
+      const end = outcome(chess);
+      if (!end) return false;
+      over = true;
+      draw();
+      record(`end:${ending.id}`, end.won);
+      tally.add(end.won);
+      board.flash(end.won ? 'right' : 'wrong');
+      const learn = h('button', { class: 'btn', onclick: () => study(ending) }, 'Learn this one');
+      // A moment to enjoy the mate before the next one. After a draw you get the same position again.
+      const main = end.won ? nextButton(true, next, new Promise((r) => setTimeout(() => r(id === round), 700)))
+        : h('button', { class: 'btn main', onclick: again }, 'Try again');
+      stage.answer.replaceChildren(moves);
+      $('#reveal').replaceChildren(h('p', { class: end.won ? 'verdict' : 'verdict bad' }, end.title),
+        h('div', { class: 'row' }, main, learn, end.won ? '' : h('button', { class: 'link', onclick: next }, 'New position')));
+      $('#reveal').hidden = false;
+      main.focus({ preventScroll: true });
+      return true;
+    };
+    board.onMove = async (m: UserMove) => {
+      if (over || chess.turn() !== 'w') return;
+      chess.move(m);
+      draw();
+      if (ended()) return;
+      try {
+        const { best } = await engine!.search(chess.fen(), { ms: 150 });
+        if (id !== round) return;
+        chess.move(uci(best));
+        draw();
+        if (!ended()) stage.sub.textContent = `Move ${chess.history().length / 2 + 1} of 50`;
+      } catch (err) { if (id === round) stage.sub.textContent = (err as Error).message; }
+    };
+    draw();
+  }
+
+  const wanted = endings.find((e) => e.id === new URLSearchParams(location.search).get('learn'));
+  wanted ? study(wanted) : begin();
+</script>
